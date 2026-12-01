@@ -24,8 +24,8 @@ class TestLoadConfigsTimeout:
 
     @pytest.mark.parametrize(
         "timeout,expected",
-        [(None, 30.0), (90, 90.0), (5, 5.0)],
-        ids=["omitted", "explicit", "int"],
+        [(None, 30.0), (90.5, 90.5), (5, 5.0)],
+        ids=["omitted", "float", "int"],
     )
     def test_loads_timeout_as_float(self, clean_config, timeout, expected):
         self._set_env(timeout=timeout)
@@ -90,4 +90,15 @@ class TestLoadConfigsTimeout:
         self._set_env(timeout=-1, config_id="work")
 
         with pytest.raises(ValueError, match="Config 'work'"):
+            load_configs()
+
+    @pytest.mark.parametrize(
+        "timeout", [float("nan"), float("inf"), float("-inf"), 10**400]
+    )
+    def test_requires_finite_float(self, clean_config, timeout):
+        self._set_env(timeout=timeout)
+
+        with pytest.raises(
+            ValueError, match="Config 'test' has invalid 'timeout': must be finite"
+        ):
             load_configs()

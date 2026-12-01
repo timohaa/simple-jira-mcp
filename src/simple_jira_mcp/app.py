@@ -57,7 +57,10 @@ mcp = MCPServer(
 
 def log_call(tool: str, **context: str | None) -> None:
     """Log a tool invocation with its identifying arguments."""
-    details = ", ".join(f"{key}={value or 'default'}" for key, value in context.items())
+    details = ", ".join(
+        f"{key}={'default' if value is None else value}"
+        for key, value in context.items()
+    )
     logger.info("%s invoked (%s)", tool, details or "no arguments")
 
 

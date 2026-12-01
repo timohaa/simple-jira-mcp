@@ -3,8 +3,10 @@
 import json
 import logging
 import os
+import sys
 from dataclasses import dataclass, field
 from typing import Any
+from urllib.parse import urlsplit
 
 logger = logging.getLogger(__name__)
 
@@ -58,6 +60,10 @@ def _parse_timeout(item: dict[str, Any]) -> float:
         msg = f"Config '{item['id']}' has invalid 'timeout': must be a number"
         raise ValueError(msg)
 
+    if not -sys.float_info.max <= value <= sys.float_info.max:
+        msg = f"Config '{item['id']}' has invalid 'timeout': must be finite"
+        raise ValueError(msg)
+
     if value <= 0:
         msg = f"Config '{item['id']}' has invalid 'timeout': must be positive"
         raise ValueError(msg)
@@ -87,7 +93,10 @@ def _parse_config(item: object) -> JiraConfig:
         if name not in item:
             msg = f"Missing required field '{name}' in config"
             raise ValueError(msg)
-        values[name] = str(item[name]).strip()
+        if not isinstance(item[name], str):
+            msg = f"Field '{name}' in config must be a string"
+            raise ValueError(msg)
+        values[name] = item[name].strip()
         if not values[name]:
             msg = f"Field '{name}' in config must not be empty"
             raise ValueError(msg)
@@ -95,6 +104,13 @@ def _parse_config(item: object) -> JiraConfig:
     # Basic auth over plain http would send the API token in cleartext.
     if not values["url"].lower().startswith("https://"):
         msg = f"Config '{values['id']}' has invalid 'url': must start with https://"
+        raise ValueError(msg)
+    try:
+        host = urlsplit(values["url"]).hostname
+    except ValueError:
+        host = None
+    if not host or any(char.isspace() for char in host):
+        msg = f"Config '{values['id']}' has invalid 'url': must include a host"
         raise ValueError(msg)
 
     return JiraConfig(
@@ -163,7 +179,7 @@ def get_config(config_id: str | None = None) -> JiraConfig | None:
     Returns:
         JiraConfig if found, None otherwise.
     """
-    target_id = config_id or _state.default_config_id
+    target_id = _state.default_config_id if config_id is None else config_id
     if not target_id:
         return None
 

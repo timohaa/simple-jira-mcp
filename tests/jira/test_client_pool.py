@@ -54,7 +54,10 @@ def test_get_client_rebuilds_after_config_reload(configs):
 
 @pytest.mark.parametrize(
     "config_id,message",
-    [("unknown", "Configuration 'unknown' not found")],
+    [
+        ("unknown", "Configuration 'unknown' not found"),
+        ("", "Configuration '' not found"),
+    ],
 )
 def test_get_client_unknown_config(configs, config_id, message):
     result = get_client(config_id)

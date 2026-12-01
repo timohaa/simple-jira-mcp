@@ -221,6 +221,23 @@ class TestConfigValidation:
             "HTTPS://test.atlassian.net"
         )
 
+    @pytest.mark.parametrize("url", ["https://", "https:///path", "https://:443"])
+    def test_requires_url_host(self, clean_config, url):
+        with pytest.raises(
+            ValueError, match="Config 'test' has invalid 'url': must include a host"
+        ):
+            _load({"url": url})
+
+    @pytest.mark.parametrize(
+        "field,value",
+        [("token", None), ("id", 1), ("url", True), ("email", []), ("token", {})],
+    )
+    def test_requires_string_fields(self, clean_config, field, value):
+        with pytest.raises(
+            ValueError, match=f"Field '{field}' in config must be a string"
+        ):
+            _load({field: value})
+
     @pytest.mark.parametrize("field", ["id", "url", "email", "token"])
     @pytest.mark.parametrize("value", ["", "   "])
     def test_rejects_empty_field(self, clean_config, field, value):

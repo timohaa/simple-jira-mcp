@@ -231,7 +231,7 @@ def get_client(config_id: str | None = None) -> JiraClient | ErrorResponse:
     if not config:
         message = (
             f"Configuration '{config_id}' not found"
-            if config_id
+            if config_id is not None
             else "No configuration available"
         )
         return error_response(CONFIG_NOT_FOUND, message)
