@@ -47,6 +47,19 @@ async def test_move_validation(two_configs, sprint_id, issue_keys):
     assert result["error"]["code"] == "VALIDATION_ERROR"
 
 
+@pytest.mark.parametrize(
+    "tool,kwargs",
+    [
+        (sprint.list_sprints, {"board_id": True}),
+        (sprint.move_issues_to_sprint, {"sprint_id": True, "issue_keys": ["ONE-1"]}),
+    ],
+)
+async def test_boolean_id_validation(tool, kwargs):
+    result = await tool(**kwargs)
+
+    assert result["error"]["code"] == "VALIDATION_ERROR"
+
+
 async def test_missing_config():
     list_result = await sprint.list_sprints(project_key="ONE")
     move_result = await sprint.move_issues_to_sprint(5, ["ONE-1"])

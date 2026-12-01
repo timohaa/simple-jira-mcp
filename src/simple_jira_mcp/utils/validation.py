@@ -130,7 +130,7 @@ def is_bounded_query(jql: str) -> bool:
     jql_lower = jql.lower()
     # Keywords inside quoted strings or the ORDER BY clause don't bound the
     # result set, so strip both before matching.
-    jql_lower = re.sub(r'"[^"]*"|\'[^\']*\'', " ", jql_lower)
+    jql_lower = re.sub(r'"(?:\\.|[^"\\])*"' r"|'(?:\\.|[^'\\])*'", " ", jql_lower)
     jql_lower = re.sub(r"\border\s+by\b.*", " ", jql_lower)
     return any(re.search(rf"\b{keyword}\b", jql_lower) for keyword in BOUNDING_KEYWORDS)
 
@@ -154,8 +154,10 @@ def validate_search_fields(fields: Sequence[str]) -> tuple[bool, str | None]:
         fields: List of requested field names.
 
     Returns:
-        Tuple of (is_valid, first_invalid_field).
+        Tuple of (is_valid, first_invalid_field), or (False, None) for no fields.
     """
+    if not fields:
+        return False, None
     for field in fields:
         if not field or field not in ALLOWED_SEARCH_FIELDS:
             return False, field

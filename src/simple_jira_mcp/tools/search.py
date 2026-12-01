@@ -58,6 +58,10 @@ def _validate_search_params(
     if fields is not None:
         is_valid, invalid_field = validate_search_fields(fields)
         if not is_valid:
+            if invalid_field is None:
+                return error_response(
+                    VALIDATION_ERROR, "Request at least one search field."
+                )
             return error_response(
                 VALIDATION_ERROR,
                 f"Invalid field requested: '{invalid_field}'. Use allowed fields only.",
@@ -81,7 +85,7 @@ async def search_issues(
         config_id: Configuration ID to use.
         limit: Maximum results to return (1-100).
         next_page_token: Token for cursor-based pagination.
-        fields: Specific fields to return.
+        fields: One or more fields to return. Omit to use the default set.
 
     Returns:
         Search results or error response.

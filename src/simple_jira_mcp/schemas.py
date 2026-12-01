@@ -2,9 +2,17 @@
 
 from typing import Annotated, Any
 
-from pydantic import Field
+from pydantic import BeforeValidator, Field
 
 from simple_jira_mcp.utils.validation import MAX_LIMIT, MIN_LIMIT, SearchField
+
+
+def _reject_bool(value: object) -> object:
+    """Refuse a boolean where an integer ID is expected, before it becomes 0 or 1."""
+    if isinstance(value, bool):
+        raise ValueError("must be an integer, not a boolean")
+    return value
+
 
 ConfigId = Annotated[
     str | None,
@@ -25,8 +33,8 @@ SearchFields = Annotated[
     list[SearchField] | None,
     Field(
         description=(
-            "Fields to return. Default: summary, status, assignee, priority, "
-            "updated, created, labels, issuetype."
+            "Fields to return, at least one. Default: summary, status, "
+            "assignee, priority, updated, created, labels, issuetype."
         )
     ),
 ]
@@ -116,6 +124,7 @@ SprintProjectKey = Annotated[
 ]
 BoardId = Annotated[
     int | None,
+    BeforeValidator(_reject_bool),
     Field(description="Board ID. Takes precedence over project_key."),
 ]
 SprintStates = Annotated[
@@ -124,7 +133,11 @@ SprintStates = Annotated[
 ]
 
 # move_issues_to_sprint
-SprintId = Annotated[int, Field(description="Sprint ID from list_sprints.")]
+SprintId = Annotated[
+    int,
+    BeforeValidator(_reject_bool),
+    Field(description="Sprint ID from list_sprints."),
+]
 IssueKeys = Annotated[
     list[str], Field(description='Issue keys to move, e.g. ["ONE-1", "ONE-2"].')
 ]

@@ -102,6 +102,10 @@ def test_validate_limit(limit, valid):
         ("PROJECT = ONE", True),
         ('text ~ "foo" ORDER BY created', False),
         ('text ~ "project status"', False),
+        (r'summary ~ "say \"order by\" here" AND project = "ONE"', True),
+        (r'text ~ "foo \"project = ONE\" bar"', False),
+        (r"summary ~ 'say \'order by\' here' AND project = 'ONE'", True),
+        (r"text ~ 'foo \'project = ONE\' bar'", False),
         ("project = ONE ORDER BY created DESC", True),
         # Reserved-word keys such as ON must be quoted for Jira's parser;
         # stripping the quoted value must not hide the project clause.
@@ -120,6 +124,10 @@ def test_validate_limit(limit, valid):
         "case-insensitive",
         "order-by-only",
         "keyword-in-quotes",
+        "escaped-double-order-by",
+        "escaped-double-project",
+        "escaped-single-order-by",
+        "escaped-single-project",
         "with-order-by",
         "quoted-reserved-project",
         "without-project-scope",
@@ -146,11 +154,12 @@ def test_has_disallowed_jql_chars(jql, disallowed):
     "fields,result",
     [
         (["summary", "status", "labels"], (True, None)),
+        ([], (False, None)),
         (["summary", "hack"], (False, "hack")),
         # key is always returned, so selecting it is not meaningful
         (["key"], (False, "key")),
     ],
-    ids=["allowed", "unknown", "key"],
+    ids=["allowed", "empty", "unknown", "key"],
 )
 def test_validate_search_fields(fields, result):
     assert validate_search_fields(fields) == result

@@ -60,20 +60,52 @@ async def test_search_schema_constraints():
 
 
 @pytest.mark.parametrize(
-    "arguments",
+    ("module", "method_name", "tool_name", "arguments"),
     [
-        {"jql": "project = ONE", "limit": 0},
-        {"jql": "project = ONE", "limit": 101},
-        {"jql": "project = ONE", "fields": ["bogus"]},
-        {},
+        (
+            server,
+            "_search_issues",
+            "search_issues",
+            {"jql": "project = ONE", "limit": 0},
+        ),
+        (
+            server,
+            "_search_issues",
+            "search_issues",
+            {"jql": "project = ONE", "limit": 101},
+        ),
+        (
+            server,
+            "_search_issues",
+            "search_issues",
+            {"jql": "project = ONE", "fields": ["bogus"]},
+        ),
+        (server, "_search_issues", "search_issues", {}),
+        (server, "_list_sprints", "list_sprints", {"board_id": True}),
+        (
+            write_tools,
+            "_move_issues_to_sprint",
+            "move_issues_to_sprint",
+            {"sprint_id": True, "issue_keys": ["ONE-1"]},
+        ),
+    ],
+    ids=[
+        "search-limit-0",
+        "search-limit-101",
+        "search-unknown-field",
+        "search-missing-jql",
+        "list-sprints-boolean-board-id",
+        "move-boolean-sprint-id",
     ],
 )
-async def test_schema_violations_are_rejected(monkeypatch, arguments):
+async def test_schema_violations_are_rejected(
+    monkeypatch, module, method_name, tool_name, arguments
+):
     method = AsyncMock()
-    monkeypatch.setattr(server, "_search_issues", method)
+    monkeypatch.setattr(module, method_name, method)
 
     with pytest.raises(ToolError):
-        await server.mcp.call_tool("search_issues", arguments)
+        await server.mcp.call_tool(tool_name, arguments)
 
     method.assert_not_awaited()
 

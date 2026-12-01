@@ -19,7 +19,7 @@ def _sprint_scope_error(
 ) -> ToolResult | None:
     """Return a validation error for the project/board selector, if invalid."""
     if board_id is not None:
-        if board_id < 1:
+        if isinstance(board_id, bool) or board_id < 1:
             return error_response(
                 VALIDATION_ERROR, "board_id must be a positive integer"
             )
@@ -65,7 +65,7 @@ async def move_issues_to_sprint(
     sprint_id: int, issue_keys: list[str], config_id: str | None = None
 ) -> ToolResult:
     """Move issues into a sprint and return the moved keys."""
-    if sprint_id < 1:
+    if isinstance(sprint_id, bool) or sprint_id < 1:
         return error_response(VALIDATION_ERROR, "sprint_id must be a positive integer")
     keys = list(dict.fromkeys(key.strip().upper() for key in issue_keys))
     if not keys:

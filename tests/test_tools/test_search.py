@@ -7,6 +7,19 @@ from simple_jira_mcp.tools.search import search_issues
 
 
 class TestSearchValidation:
+    async def test_empty_fields_returns_validation_error_before_search(
+        self, replay, mock_config
+    ):
+        jira = replay("search")
+
+        result = await search_issues(JQL, fields=[])
+
+        assert jira.requests == []
+        assert result["error"] == {
+            "code": "VALIDATION_ERROR",
+            "message": "Request at least one search field.",
+        }
+
     @pytest.mark.parametrize(
         "jql,kwargs",
         [
