@@ -73,11 +73,12 @@ export JIRA_CONFIG_JSON='[
 Generate an API token at: <https://id.atlassian.com/manage-profile/security/api-tokens>
 
 Set `timeout` per instance to limit each HTTP phase in seconds. It defaults
-to 30 and must be positive. Raise it for slow connections. See
-[API_REFERENCE.md](API_REFERENCE.md#timeouts) for details.
+to 30 and must be a finite positive number. Raise it for slow connections.
+See [API_REFERENCE.md](API_REFERENCE.md#timeouts) for details.
 
-Use an `https://` URL to protect the API token in transit. Each entry must
-have non-empty `id`, `url`, `email`, and `token` values. IDs must be unique.
+Use an `https://` URL with a host to protect the API token in transit. Each
+entry must have non-empty string `id`, `url`, `email`, and `token` values.
+IDs must be unique.
 The server refuses to start if any entry violates these rules.
 
 ## AI Tool Integration

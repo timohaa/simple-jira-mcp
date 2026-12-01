@@ -260,8 +260,8 @@ Example inputs:
   "mime_type": str}`. `filename` is the sanitized name and `mime_type` comes
   from the download response's `content-type` header.
 - The body is streamed to disk in chunks, so memory use does not grow with
-  attachment size. There is no size cap. A download that fails partway
-  removes its partial file.
+  attachment size. There is no size cap. A download that fails partway or
+  is cancelled removes its partial file.
 - Errors: `ATTACHMENT_NOT_FOUND`, `ISSUE_NOT_FOUND`, `AUTH_FAILED`,
   `CONFIG_NOT_FOUND`, `DOWNLOAD_FAILED`, `VALIDATION_ERROR`, `RATE_LIMITED`,
   `JIRA_ERROR`.
@@ -290,10 +290,10 @@ Example inputs:
 
 `JIRA_CONFIG_JSON` is validated at startup; the server exits on any failure.
 
-- `id`, `url`, `email`, and `token` are required and must not be empty.
-  Surrounding whitespace is trimmed.
-- `url` must start with `https://`. Basic auth over plain HTTP would expose
-  the API token.
+- `id`, `url`, `email`, and `token` are required strings and must not be
+  empty. Surrounding whitespace is trimmed.
+- `url` must start with `https://` and include a host. Basic auth over plain
+  HTTP would expose the API token.
 - `id` values must be unique.
 - `timeout` is optional; see Timeouts.
 
@@ -301,7 +301,7 @@ Example inputs:
 
 - Every Jira request uses the `timeout` of its config, an optional field in
   each `JIRA_CONFIG_JSON` entry. It defaults to `30.0` seconds and must be a
-  positive number; anything else fails at startup.
+  finite positive number; anything else fails at startup.
 - Connect, read, write, and pool each receive the full `timeout` value.
   A request can exceed one `timeout` interval in total.
 - The read timeout limits the wait for each chunk of the response body.
@@ -340,8 +340,15 @@ Example inputs:
   supplied.
 - `update_issue` rejects an empty or whitespace-only `summary`, `priority`, or
   `assignee_account_id`. To unassign, pass `fields: {"assignee": null}`.
+- `create_issue` rejects an empty or whitespace-only `priority` or
+  `assignee_account_id`. Both tools trim these values before sending them.
+- `search_issues` rejects an empty `fields` list; omit `fields` for the
+  default set.
 - `output_dir` must exist and be a directory when provided; when omitted the
-  current working directory is used.
+  current working directory is used. An empty or whitespace-only
+  `output_dir` returns `VALIDATION_ERROR`.
+- An empty `config_id` returns `CONFIG_NOT_FOUND`; omit it to use the
+  default instance.
 - Filenames are sanitized before writing. Directory components (`/` or `\`)
   are dropped. The characters `: < > " | ? *` and NUL become `_`.
   Empty or dot-only names fall back to `attachment`.

@@ -9,6 +9,34 @@ and the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+### Changed
+
+- `search_issues` returns `VALIDATION_ERROR` for an empty `fields` list
+- An empty `config_id` returns `CONFIG_NOT_FOUND` instead of selecting the
+  default instance
+- `download_attachment` returns `VALIDATION_ERROR` for an empty `output_dir`
+- `create_issue` returns `VALIDATION_ERROR` for a blank `priority` or
+  `assignee_account_id`, and trims `issue_type`, `priority` and
+  `assignee_account_id`. `update_issue` trims the same two parameters
+- `list_sprints` and `move_issues_to_sprint` reject boolean IDs
+- Startup rejects configs with non-string required fields, a URL without a
+  host, or a non-finite `timeout`
+
+### Fixed
+
+- `download_attachment` no longer deletes an existing file when it cannot
+  open the target, and removes the partial file when the download is
+  cancelled
+- Descriptions and comments keep Smart Links, mentions, statuses, emoji and
+  dates instead of dropping them
+- Text with Windows line endings or three or more consecutive newlines
+  converts to clean paragraphs
+- `search_issues` handles escaped quotes in JQL strings when checking that a
+  query is bounded
+- `update_issue` returns `INVALID_PRIORITY` only when Jira rejects the
+  `priority` field with a 400
+- `null` or unexpected types in Jira responses no longer raise exceptions
+
 ## [0.9.0] - 2026-11-11
 
 ### Added
