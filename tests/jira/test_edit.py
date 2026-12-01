@@ -68,19 +68,37 @@ async def test_update_issue_payload_and_result(client, requests):
     }
 
 
-async def test_update_issue_sends_only_given_fields(client, requests):
-    result = await client.update_issue("ONE-1", UpdateIssueParams(summary="Title"))
-
-    assert json.loads(requests[0].content) == {"fields": {"summary": "Title"}}
-    assert result["updated"] == ["summary"]
-
-
-async def test_update_issue_clears_field_with_null(client, requests):
-    params = UpdateIssueParams(fields={"assignee": None})
+@pytest.mark.parametrize(
+    "params,fields,updated",
+    [
+        (UpdateIssueParams(summary="Title"), {"summary": "Title"}, ["summary"]),
+        (
+            UpdateIssueParams(fields={"assignee": None}),
+            {"assignee": None},
+            ["assignee"],
+        ),
+        (
+            UpdateIssueParams(
+                summary="Recorded issue, updated", labels=["mcp-fixture"]
+            ),
+            {"summary": "Recorded issue, updated", "labels": ["mcp-fixture"]},
+            ["labels", "summary"],
+        ),
+    ],
+    ids=["summary-only", "null-clears-field", "recorded-update"],
+)
+async def test_update_issue_sends_only_given_fields(
+    client, requests, params, fields, updated
+):
     result = await client.update_issue("ONE-1", params)
 
-    assert json.loads(requests[0].content) == {"fields": {"assignee": None}}
-    assert result["updated"] == ["assignee"]
+    assert [request.method for request in requests] == ["PUT"]
+    assert json.loads(requests[0].content) == {"fields": fields}
+    assert result == {
+        "key": "ONE-1",
+        "url": "https://example.atlassian.net/browse/ONE-1",
+        "updated": updated,
+    }
 
 
 @pytest.mark.parametrize(
@@ -116,6 +134,16 @@ INVALID = "Priority 'NoSuchPriority' is not valid for ONE-1."
     [
         ({}, f"{INVALID} Valid priorities: Highest, High, Medium, Low, Lowest."),
         ({1: httpx.Response(200, json={"fields": {}})}, INVALID),
+        ({1: httpx.Response(200, json={"fields": None})}, INVALID),
+        ({1: httpx.Response(200, json={"fields": {"priority": None}})}, INVALID),
+        (
+            {
+                1: httpx.Response(
+                    200, json={"fields": {"priority": {"allowedValues": None}}}
+                )
+            },
+            INVALID,
+        ),
         ({1: httpx.Response(500)}, INVALID),
     ],
 )
@@ -214,25 +242,6 @@ async def test_request_failure(client, patch_async_client, operation):
     assert "Request failed" in result["error"]["message"]
 
 
-async def test_update_issue_on_recorded_site(client, replay):
-    jira = replay("update_issue")
-
-    result = await client.update_issue(
-        "ONE-1",
-        UpdateIssueParams(summary="Recorded issue, updated", labels=["mcp-fixture"]),
-    )
-
-    assert jira.requests[0].method == "PUT"
-    assert jira.sent(0) == {
-        "fields": {"summary": "Recorded issue, updated", "labels": ["mcp-fixture"]}
-    }
-    assert result == {
-        "key": "ONE-1",
-        "url": "https://example.atlassian.net/browse/ONE-1",
-        "updated": ["labels", "summary"],
-    }
-
-
 async def test_delete_issue_on_recorded_site(client, replay):
     jira = replay("delete_issue")
 
@@ -249,3 +258,35 @@ async def test_delete_missing_issue_is_not_found(client, replay):
     result = await client.delete_issue("ONE-99999999")
 
     assert result["error"] == {"code": "ISSUE_NOT_FOUND", "message": "Issue not found"}
+
+
+@pytest.mark.parametrize(
+    "status,body,code,message",
+    [
+        (
+            403,
+            {"errors": {"priority": "Forbidden"}},
+            "JIRA_ERROR",
+            "priority: Forbidden",
+        ),
+        (
+            400,
+            {"errors": {"summary": "Must not contain priority: High"}},
+            "VALIDATION_ERROR",
+            "summary: Must not contain priority: High",
+        ),
+        (
+            400,
+            {"errorMessages": ["priority: High"]},
+            "VALIDATION_ERROR",
+            "priority: High",
+        ),
+    ],
+)
+async def test_priority_mention_does_not_trigger_editmeta(
+    client, replay, status, body, code, message
+):
+    jira = replay("update_invalid_priority", {0: httpx.Response(status, json=body)})
+    result = await client.update_issue("ONE-1", UpdateIssueParams(priority="High"))
+    assert [r.method for r in jira.requests] == ["PUT"]
+    assert result["error"] == {"code": code, "message": message}

@@ -10,7 +10,13 @@ NOT_AN_OBJECT = [(None, None), ("string", None), ({}, None)]
 
 
 @pytest.mark.parametrize(
-    "value,name", [*NOT_AN_OBJECT, ({"name": "Test"}, "Test"), ({"id": "1"}, None)]
+    "value,name",
+    [
+        *NOT_AN_OBJECT,
+        ({"name": "Test"}, "Test"),
+        ({"id": "1"}, None),
+        ({"name": {}}, None),
+    ],
 )
 def test_extract_name_tolerates_non_objects(value, name):
     assert JiraClientBase._extract_name(value) == name
@@ -62,3 +68,130 @@ async def test_transitions_missing_id_or_name_do_not_raise(client, patch_async_c
     patch_async_client(httpx.MockTransport(lambda _: httpx.Response(200, json=body)))
     result = await client.transition_issue("ONE-1", "nope")
     assert result["error"]["code"] == "VALIDATION_ERROR"
+
+
+@pytest.mark.parametrize(
+    "messages,expected",
+    [({"detail": "denied"}, "Jira API error: 403"), ("Access denied", "Access denied")],
+)
+async def test_malformed_error_messages(client, replay, messages, expected):
+    replay("delete_issue", {0: httpx.Response(403, json={"errorMessages": messages})})
+    result = await client.delete_issue("ONE-3")
+    assert result["error"] == {"code": "JIRA_ERROR", "message": expected}
+
+
+@pytest.mark.parametrize("operation", ["get_issue", "search"])
+@pytest.mark.parametrize(
+    "fields",
+    [
+        None,
+        "invalid",
+        {"comment": None, "attachment": None},
+        {"comment": {"comments": None}, "attachment": [None]},
+    ],
+)
+async def test_missing_issue_metadata(client, replay, operation, fields):
+    issue = {"key": "ONE-1", "fields": fields}
+    body = {"issues": [issue]} if operation == "search" else issue
+    replay(operation, {0: httpx.Response(200, json=body)})
+    if operation == "search":
+        result = await client.search("project = ONE", fields=["comment", "attachment"])
+        item = result["issues"][0]
+    else:
+        item = await client.get_issue("ONE-1")
+    assert item["comments"] == []
+    assert item["attachments"] == []
+
+
+@pytest.mark.parametrize(
+    "attachment", [{"size": None}, {"size": "unknown", "id": None}]
+)
+async def test_attachment_without_id_or_size(client, replay, attachment):
+    body = {"fields": {"attachment": [attachment]}}
+    replay("get_issue", {0: httpx.Response(200, json=body)})
+    result = await client.get_issue("ONE-1")
+    assert result["attachments"][0]["id"] is None
+    assert result["attachments"][0]["size_kb"] == 0
+
+
+async def test_search_null_issues(client, replay):
+    replay("search", {0: httpx.Response(200, json={"issues": None})})
+    result = await client.search("project = ONE")
+    assert result == {"issues": [], "is_last": True}
+
+
+async def test_search_issue_without_key(client, replay):
+    replay("search", {0: httpx.Response(200, json={"issues": [{}]})})
+    result = await client.search("project = ONE", fields=["summary"])
+    assert result["issues"] == [{"key": None, "url": None, "summary": None}]
+
+
+async def test_null_transitions(client, replay):
+    replay("get_transitions", {0: httpx.Response(200, json={"transitions": None})})
+    assert await client.get_transitions("ONE-1") == {"transitions": []}
+
+
+async def test_null_transition_id_and_fields(client, replay):
+    body = {"transitions": [{"id": None, "fields": None}]}
+    replay("get_transitions", {0: httpx.Response(200, json=body)})
+    assert await client.get_transitions("ONE-1") == {
+        "transitions": [{"id": "", "fields": {}, "name": "", "status": None}]
+    }
+
+
+async def test_null_post_transition_fields(client, replay):
+    replay("transition_issue", {2: httpx.Response(200, json={"fields": None})})
+    result = await client.transition_issue("ONE-1", "11")
+    assert result == {
+        "key": "ONE-1",
+        "status": None,
+        "resolution": None,
+        "resolutiondate": None,
+    }
+
+
+@pytest.mark.parametrize(
+    "metadata", [None, {"operations": None}, {"operations": "set"}]
+)
+async def test_invalid_screen_operations(
+    client, replay, workflow_transitions, metadata
+):
+    workflow_transitions[1]["fields"]["resolution"] = metadata
+    body = {"transitions": workflow_transitions}
+    jira = replay("transition_issue", {0: httpx.Response(200, json=body)})
+    result = await client.transition_issue("ONE-1", "31", resolution="Fixed")
+    assert len(jira.requests) == 1
+    assert result["error"]["code"] == "VALIDATION_ERROR"
+    assert "does not accept fields: resolution" in result["error"]["message"]
+
+
+@pytest.mark.parametrize("index", [0, 1])
+async def test_null_agile_page(client, replay, index):
+    replay(
+        "list_sprints",
+        {index: httpx.Response(200, json={"values": None, "isLast": False})},
+    )
+    result = await client.list_sprints(
+        project_key="ONE", board_id=None, states=["active", "future"]
+    )
+    assert result == {"sprints": []}
+
+
+@pytest.mark.parametrize("values", ["unexpected", [None], [{}]])
+async def test_malformed_board_page_returns_jira_error(client, replay, values):
+    replay("list_sprints", {0: httpx.Response(200, json={"values": values})})
+    result = await client.list_sprints(
+        project_key="ONE", board_id=None, states=["active", "future"]
+    )
+    assert result["error"] == {
+        "code": "JIRA_ERROR",
+        "message": "Invalid JSON response from Jira API",
+    }
+
+
+async def test_transition_without_id_cannot_be_applied(client, replay):
+    body = {"transitions": [{"id": None, "name": "Finish"}]}
+    jira = replay("transition_issue", {0: httpx.Response(200, json=body)})
+    result = await client.transition_issue("ONE-1", "Finish")
+    assert result["error"]["code"] == "VALIDATION_ERROR"
+    assert len(jira.requests) == 1

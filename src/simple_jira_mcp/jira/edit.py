@@ -4,8 +4,15 @@ from dataclasses import dataclass
 from typing import Any
 
 from simple_jira_mcp.jira.adf import text_to_adf
-from simple_jira_mcp.jira.base import HTTP_NO_CONTENT, ISSUE_PATH, JiraClientBase
+from simple_jira_mcp.jira.base import (
+    HTTP_NO_CONTENT,
+    ISSUE_PATH,
+    JiraClientBase,
+    as_object,
+    object_list,
+)
 from simple_jira_mcp.utils.errors import (
+    INVALID_PRIORITY,
     VALIDATION_ERROR,
     ErrorResponse,
     error_response,
@@ -40,10 +47,13 @@ class EditOperation(JiraClientBase):
             f"{self.base_url}{ISSUE_PATH}/{issue_key}",
             payload={"fields": fields},
             success_status=HTTP_NO_CONTENT,
+            classify_priority=params.priority is not None,
         )
         if is_error(result):
-            rejected = "priority: " in result["error"]["message"]
-            if params.priority is not None and rejected:
+            if (
+                params.priority is not None
+                and result["error"]["code"] == INVALID_PRIORITY
+            ):
                 return await self._invalid_priority(issue_key, params.priority)
             return result
         return {
@@ -60,7 +70,8 @@ class EditOperation(JiraClientBase):
         )
         if is_error(meta):
             return self._priority_error(message, [])
-        allowed = meta.get("fields", {}).get("priority", {}).get("allowedValues", [])
+        priority_field = as_object(as_object(meta.get("fields")).get("priority"))
+        allowed = object_list(priority_field.get("allowedValues"))
         return self._priority_error(message, allowed)
 
     async def delete_issue(

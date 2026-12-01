@@ -14,6 +14,8 @@ from simple_jira_mcp.jira.base import (
     HTTP_UNAUTHORIZED,
     SEARCH_PATH,
     JiraClientBase,
+    as_object,
+    object_list,
 )
 from simple_jira_mcp.utils.errors import (
     AUTH_FAILED,
@@ -118,7 +120,7 @@ class SearchOperation(JiraClientBase):
         """
         issues = [
             self._transform_issue(issue, requested_fields)
-            for issue in data.get("issues", [])
+            for issue in object_list(data.get("issues"))
         ]
 
         next_token = data.get("nextPageToken")
@@ -138,7 +140,7 @@ class SearchOperation(JiraClientBase):
         self, issue: dict[str, Any], requested_fields: list[str]
     ) -> dict[str, Any]:
         """Transform one raw issue, emitting only the requested fields."""
-        fields = issue.get("fields", {})
+        fields = as_object(issue.get("fields"))
         extractors: dict[str, tuple[str, Any]] = {
             "summary": ("summary", fields.get("summary")),
             "status": ("status", self._extract_name(fields.get("status"))),
@@ -157,10 +159,10 @@ class SearchOperation(JiraClientBase):
             "created": ("created", fields.get("created")),
             "updated": ("updated", fields.get("updated")),
             "description": ("description", adf_to_text(fields.get("description"))),
-            "comment": ("comments", self._extract_comments(fields.get("comment", {}))),
+            "comment": ("comments", self._extract_comments(fields.get("comment"))),
             "attachment": (
                 "attachments",
-                self._extract_attachments(fields.get("attachment", [])),
+                self._extract_attachments(fields.get("attachment")),
             ),
             "project": ("project", self._extract_key(fields.get("project"))),
         }
@@ -170,5 +172,8 @@ class SearchOperation(JiraClientBase):
             if name in extractors:
                 output_key, value = extractors[name]
                 result[output_key] = value
-        result["url"] = f"{self.base_url}/browse/{issue.get('key')}"
+        key = result["key"]
+        result["url"] = (
+            f"{self.base_url}/browse/{key}" if isinstance(key, str) and key else None
+        )
         return result

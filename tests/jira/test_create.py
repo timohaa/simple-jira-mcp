@@ -120,6 +120,31 @@ INVALID = "Priority 'NoSuchPriority' is not valid for Task issues in ONE."
             [TYPES_URL, TYPE_FIELDS_URL],
             f"{INVALID} Valid priorities: Highest, High, Medium, Low, Lowest.",
         ),
+        (
+            {
+                1: httpx.Response(
+                    200, json={"issueTypes": [{"name": "Task", "id": None}]}
+                )
+            },
+            [TYPES_URL],
+            INVALID,
+        ),
+        ({1: httpx.Response(200, json={"issueTypes": None})}, [TYPES_URL], INVALID),
+        (
+            {2: httpx.Response(200, json={"fields": None})},
+            [TYPES_URL, TYPE_FIELDS_URL],
+            INVALID,
+        ),
+        (
+            {
+                2: httpx.Response(
+                    200,
+                    json={"fields": [{"fieldId": "priority", "allowedValues": None}]},
+                )
+            },
+            [TYPES_URL, TYPE_FIELDS_URL],
+            INVALID,
+        ),
         ({2: httpx.Response(500)}, [TYPES_URL, TYPE_FIELDS_URL], INVALID),
         ({1: httpx.Response(403)}, [TYPES_URL], INVALID),
     ],

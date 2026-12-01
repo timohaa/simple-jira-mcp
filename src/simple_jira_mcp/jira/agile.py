@@ -9,9 +9,11 @@ from simple_jira_mcp.jira.base import (
 )
 from simple_jira_mcp.utils.errors import (
     BOARD_NOT_FOUND,
+    JIRA_ERROR,
     SPRINT_NOT_FOUND,
     VALIDATION_ERROR,
     ErrorResponse,
+    error_response,
     is_error,
 )
 
@@ -104,7 +106,13 @@ class AgileOperation(JiraClientBase):
             )
             if is_error(page):
                 return page
-            batch = page.get("values", [])
+            batch = page.get("values")
+            if batch is None:
+                return {"values": values}
+            if not isinstance(batch, list) or any(
+                not isinstance(item, dict) or item.get("id") is None for item in batch
+            ):
+                return error_response(JIRA_ERROR, "Invalid JSON response from Jira API")
             values.extend(batch)
             if page.get("isLast", True) or not batch:
                 return {"values": values}

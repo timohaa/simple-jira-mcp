@@ -8,6 +8,9 @@ from simple_jira_mcp.jira.base import (
     HTTP_NO_CONTENT,
     ISSUE_PATH,
     JiraClientBase,
+    as_object,
+    jira_id,
+    object_list,
 )
 from simple_jira_mcp.utils.errors import (
     VALIDATION_ERROR,
@@ -32,12 +35,12 @@ class WorkflowOperation(JiraClientBase):
         return {
             "transitions": [
                 {
-                    "id": str(item.get("id", "")),
-                    "name": item.get("name") or "",
+                    "id": jira_id(item.get("id")) or "",
+                    "name": self._extract_name(item) or "",
                     "status": self._extract_name(item.get("to")),
-                    "fields": item.get("fields", {}),
+                    "fields": as_object(item.get("fields")),
                 }
-                for item in data.get("transitions", [])
+                for item in object_list(data.get("transitions"))
             ]
         }
 
@@ -101,7 +104,7 @@ class WorkflowOperation(JiraClientBase):
                 + result["error"]["message"]
             )
             return result
-        updated = result.get("fields", {})
+        updated = as_object(result.get("fields"))
         return {
             "key": issue_key,
             "status": self._extract_name(updated.get("status")),
@@ -130,12 +133,13 @@ class WorkflowOperation(JiraClientBase):
         """Select an exact ID or a unique case-insensitive name/status match."""
         transition = transition.strip()
         for item in transitions:
-            if item["id"] == transition:
+            if item["id"] and item["id"] == transition:
                 return item
         matches = [
             item
             for item in transitions
-            if transition.casefold()
+            if item["id"]
+            and transition.casefold()
             in (item["name"].casefold(), (item["status"] or "").casefold())
         ]
         if len(matches) == 1:
@@ -175,7 +179,9 @@ class WorkflowOperation(JiraClientBase):
         settable = {
             key
             for key, metadata in screen_fields.items()
-            if "set" in metadata.get("operations", ["set"])
+            if isinstance(metadata, dict)
+            and isinstance(operations := metadata.get("operations", ["set"]), list)
+            and "set" in operations
         }
         unsupported = [key for key in values if key not in settable]
         if unsupported:

@@ -13,6 +13,7 @@ from simple_jira_mcp.jira.base import (
     HTTP_UNAUTHORIZED,
     ISSUE_PATH,
     JiraClientBase,
+    as_object,
 )
 from simple_jira_mcp.utils.errors import (
     AUTH_FAILED,
@@ -84,7 +85,7 @@ class IssueOperation(JiraClientBase):
         include_attachments: bool,
     ) -> dict[str, Any]:
         """Convert Jira issue fields to the tool response format."""
-        fields = data.get("fields", {})
+        fields = as_object(data.get("fields"))
         key = data.get("key", "")
 
         result: dict[str, Any] = {
@@ -105,11 +106,9 @@ class IssueOperation(JiraClientBase):
         }
 
         if include_comments:
-            result["comments"] = self._extract_comments(fields.get("comment", {}))
+            result["comments"] = self._extract_comments(fields.get("comment"))
 
         if include_attachments:
-            result["attachments"] = self._extract_attachments(
-                fields.get("attachment", [])
-            )
+            result["attachments"] = self._extract_attachments(fields.get("attachment"))
 
         return result

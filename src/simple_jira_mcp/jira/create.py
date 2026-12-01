@@ -16,6 +16,7 @@ from simple_jira_mcp.jira.base import (
     HTTP_UNAUTHORIZED,
     ISSUE_PATH,
     JiraClientBase,
+    object_list,
 )
 from simple_jira_mcp.utils.errors import (
     AUTH_FAILED,
@@ -111,18 +112,20 @@ class CreateOperation(JiraClientBase):
         if is_error(types):
             return []
         wanted = params.issue_type.casefold()
-        for issue_type in types.get("issueTypes", []):
-            if str(issue_type.get("name", "")).casefold() == wanted:
+        for issue_type in object_list(types.get("issueTypes")):
+            if (
+                issue_type.get("id") is not None
+                and str(issue_type.get("name", "")).casefold() == wanted
+            ):
                 break
         else:
             return []
         meta = await self._request("GET", f"{url}/{issue_type.get('id')}", params=page)
         if is_error(meta):
             return []
-        for field in meta.get("fields", []):
+        for field in object_list(meta.get("fields")):
             if field.get("fieldId") == "priority":
-                allowed: list[dict[str, Any]] = field.get("allowedValues", [])
-                return allowed
+                return object_list(field.get("allowedValues"))
         return []
 
     def _handle_response(
