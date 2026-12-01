@@ -1,11 +1,33 @@
 """Atlassian Document Format (ADF) conversion utilities."""
 
+import re
+from datetime import date, timedelta
 from typing import Any
 
 AdfNode = dict[str, Any] | list[Any] | str | int | float | bool | None
 
 # Block nodes whose content is purely inline; each yields one text block.
 LEAF_BLOCK_TYPES = frozenset({"paragraph", "heading", "codeBlock"})
+
+
+def _inline_label(node_type: str, attrs: dict[str, Any]) -> str:
+    """Render the visible label of an inline ADF leaf."""
+    if node_type == "date":
+        timestamp = attrs.get("timestamp")
+        if isinstance(timestamp, str):
+            try:
+                day = date(1970, 1, 1) + timedelta(milliseconds=int(timestamp))
+                return day.isoformat()
+            except (ValueError, OverflowError):
+                return ""
+        return ""
+    if node_type == "inlineCard":
+        label = attrs.get("url")
+    elif node_type == "emoji":
+        label = attrs.get("text") or attrs.get("shortName")
+    else:
+        label = attrs.get("text")
+    return label if isinstance(label, str) else ""
 
 
 def _inline_text(node: AdfNode) -> str:
@@ -34,6 +56,10 @@ def _inline_text(node: AdfNode) -> str:
 
     if node_type == "hardBreak":
         return "\n"
+
+    if node_type in ("inlineCard", "mention", "status", "emoji", "date"):
+        attrs = node.get("attrs")
+        return _inline_label(node_type, attrs) if isinstance(attrs, dict) else ""
 
     content = node.get("content", [])
     return _inline_text(content) if isinstance(content, list) else ""
@@ -128,7 +154,8 @@ def text_to_adf(text: str) -> dict[str, Any]:
         }
 
     content: list[dict[str, Any]] = []
-    for para in text.split("\n\n"):
+    text = text.replace("\r\n", "\n").replace("\r", "\n")
+    for para in re.split(r"\n{2,}", text):
         if not para.strip():
             continue
         para_content = _build_paragraph_content(para)

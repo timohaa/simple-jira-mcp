@@ -5,114 +5,6 @@ import pytest
 from simple_jira_mcp.jira.adf import adf_to_text, text_to_adf
 
 
-class TestAdfToText:
-    def test_simple_paragraph(self):
-        adf = {
-            "type": "doc",
-            "version": 1,
-            "content": [
-                {
-                    "type": "paragraph",
-                    "content": [{"type": "text", "text": "Hello world"}],
-                }
-            ],
-        }
-        assert adf_to_text(adf) == "Hello world"
-
-    def test_multiple_paragraphs(self):
-        adf = {
-            "type": "doc",
-            "version": 1,
-            "content": [
-                {
-                    "type": "paragraph",
-                    "content": [{"type": "text", "text": "First"}],
-                },
-                {
-                    "type": "paragraph",
-                    "content": [{"type": "text", "text": "Second"}],
-                },
-            ],
-        }
-        assert adf_to_text(adf) == "First\n\nSecond"
-
-    def test_marks_do_not_split_words(self):
-        # Bold mid-word splits the text into adjacent nodes; no spaces
-        # may be inserted at the seams.
-        adf = {
-            "type": "doc",
-            "version": 1,
-            "content": [
-                {
-                    "type": "paragraph",
-                    "content": [
-                        {"type": "text", "text": "he"},
-                        {"type": "text", "text": "ll", "marks": [{"type": "strong"}]},
-                        {"type": "text", "text": "o"},
-                    ],
-                }
-            ],
-        }
-        assert adf_to_text(adf) == "hello"
-
-    def test_with_hard_break(self):
-        adf = {
-            "type": "doc",
-            "version": 1,
-            "content": [
-                {
-                    "type": "paragraph",
-                    "content": [
-                        {"type": "text", "text": "Line 1"},
-                        {"type": "hardBreak"},
-                        {"type": "text", "text": "Line 2"},
-                    ],
-                }
-            ],
-        }
-        assert adf_to_text(adf) == "Line 1\nLine 2"
-
-    def test_empty_adf(self):
-        assert adf_to_text({}) == ""
-        assert adf_to_text(None) == ""
-
-    def test_empty_content(self):
-        adf = {"type": "doc", "version": 1, "content": []}
-        assert adf_to_text(adf) == ""
-
-    def test_nested_content(self):
-        adf = {
-            "type": "doc",
-            "version": 1,
-            "content": [
-                {
-                    "type": "bulletList",
-                    "content": [
-                        {
-                            "type": "listItem",
-                            "content": [
-                                {
-                                    "type": "paragraph",
-                                    "content": [{"type": "text", "text": "Item 1"}],
-                                }
-                            ],
-                        },
-                        {
-                            "type": "listItem",
-                            "content": [
-                                {
-                                    "type": "paragraph",
-                                    "content": [{"type": "text", "text": "Item 2"}],
-                                }
-                            ],
-                        },
-                    ],
-                }
-            ],
-        }
-        assert adf_to_text(adf) == "Item 1\n\nItem 2"
-
-
 def _doc(*paragraphs):
     return {
         "type": "doc",
@@ -126,6 +18,100 @@ def _text(value):
 
 
 BREAK = {"type": "hardBreak"}
+
+
+class TestAdfToText:
+    @pytest.mark.parametrize(
+        "adf,text",
+        [
+            (_doc([_text("Hello world")]), "Hello world"),
+            (_doc([_text("First")], [_text("Second")]), "First\n\nSecond"),
+            # Bold mid-word splits the text into adjacent nodes; no spaces
+            # may be inserted at the seams.
+            (
+                _doc(
+                    [
+                        _text("he"),
+                        {"type": "text", "text": "ll", "marks": [{"type": "strong"}]},
+                        _text("o"),
+                    ]
+                ),
+                "hello",
+            ),
+            (_doc([_text("Line 1"), BREAK, _text("Line 2")]), "Line 1\nLine 2"),
+            ({}, ""),
+            (None, ""),
+            ({"type": "doc", "version": 1, "content": []}, ""),
+            (
+                {
+                    "type": "doc",
+                    "version": 1,
+                    "content": [
+                        {
+                            "type": "bulletList",
+                            "content": [
+                                {
+                                    "type": "listItem",
+                                    "content": [
+                                        {
+                                            "type": "paragraph",
+                                            "content": [_text("Item 1")],
+                                        }
+                                    ],
+                                },
+                                {
+                                    "type": "listItem",
+                                    "content": [
+                                        {
+                                            "type": "paragraph",
+                                            "content": [_text("Item 2")],
+                                        }
+                                    ],
+                                },
+                            ],
+                        }
+                    ],
+                },
+                "Item 1\n\nItem 2",
+            ),
+        ],
+        ids=[
+            "simple",
+            "paragraphs",
+            "marks-mid-word",
+            "hard-break",
+            "empty-dict",
+            "none",
+            "empty-content",
+            "nested-list",
+        ],
+    )
+    def test_extracts_text(self, adf, text):
+        assert adf_to_text(adf) == text
+
+    @pytest.mark.parametrize(
+        "node,expected",
+        [
+            (
+                {"type": "inlineCard", "attrs": {"url": "https://example.com"}},
+                "https://example.com",
+            ),
+            (
+                {"type": "mention", "attrs": {"id": "account-1", "text": "@User"}},
+                "@User",
+            ),
+            ({"type": "status", "attrs": {"text": "Ready", "color": "green"}}, "Ready"),
+            (
+                {"type": "emoji", "attrs": {"text": "👍", "shortName": ":thumbsup:"}},
+                "👍",
+            ),
+            ({"type": "emoji", "attrs": {"shortName": ":wave:"}}, ":wave:"),
+            ({"type": "date", "attrs": {"timestamp": "86400000"}}, "1970-01-02"),
+        ],
+    )
+    def test_inline_leaf(self, node, expected):
+        """The recordings lack these inline nodes, so use ADF schema examples."""
+        assert adf_to_text(_doc([node])) == expected
 
 
 class TestTextToAdf:
@@ -148,6 +134,12 @@ class TestTextToAdf:
     )
     def test_builds_document(self, text, adf):
         assert text_to_adf(text) == adf
+
+    @pytest.mark.parametrize("separator", ["\r\n\r\n", "\n\n\n", "\r\r"])
+    def test_normalizes_paragraph_breaks(self, separator):
+        assert text_to_adf(f"First{separator}Second") == _doc(
+            [_text("First")], [_text("Second")]
+        )
 
     @pytest.mark.parametrize(
         "original",
