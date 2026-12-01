@@ -1,12 +1,39 @@
 """Tests for create_issue tool with mocked Jira API."""
 
+from unittest.mock import AsyncMock
+
 import httpx
 import pytest
 
+from simple_jira_mcp.jira.client import JiraClient
 from simple_jira_mcp.tools.create import create_issue
 
 
 class TestCreateIssueValidation:
+    @pytest.mark.parametrize("field", ["priority", "assignee_account_id"])
+    async def test_blank_optional_field(self, mock_config, monkeypatch, field):
+        method = AsyncMock(return_value={"key": "ONE-1"})
+        monkeypatch.setattr(JiraClient, "create_issue", method)
+
+        result = await create_issue("ONE", "Title", **{field: "  "})
+
+        assert result["error"]["code"] == "VALIDATION_ERROR"
+        method.assert_not_awaited()
+
+    @pytest.mark.parametrize("issue_type,expected", [(" Bug ", "Bug"), ("  ", "Task")])
+    async def test_trimmed_fields(self, mock_config, monkeypatch, issue_type, expected):
+        method = AsyncMock(return_value={"key": "ONE-1"})
+        monkeypatch.setattr(JiraClient, "create_issue", method)
+
+        await create_issue(
+            "ONE", "Title", issue_type, priority=" High ", assignee_account_id=" acc "
+        )
+
+        params = method.await_args.args[0]
+        assert params.issue_type == expected
+        assert params.priority == "High"
+        assert params.assignee_account_id == "acc"
+
     @pytest.mark.parametrize(
         "project_key,msg_snippet",
         [
@@ -114,23 +141,31 @@ class TestCreateIssueIntegration:
 
 
 class TestCreateIssueApiErrors:
-    async def test_create_issue_integration_invalid_issue_type(
-        self, mock_config, replay
+    @pytest.mark.parametrize(
+        "recording,kwargs,code",
+        [
+            (
+                "create_invalid_issue_type",
+                {"issue_type": "NoSuchType"},
+                "INVALID_ISSUE_TYPE",
+            ),
+            (
+                "create_invalid_priority",
+                {"priority": "NoSuchPriority"},
+                "INVALID_PRIORITY",
+            ),
+        ],
+        ids=["issue-type", "priority"],
+    )
+    async def test_create_issue_integration_rejected_value(
+        self, mock_config, replay, recording, kwargs, code
     ):
-        replay("create_invalid_issue_type")
+        replay(recording)
 
-        result = await create_issue("ONE", "Summary", issue_type="NoSuchType")
-
-        assert result["isError"] is True
-        assert result["error"]["code"] == "INVALID_ISSUE_TYPE"
-
-    async def test_create_issue_integration_invalid_priority(self, mock_config, replay):
-        replay("create_invalid_priority")
-
-        result = await create_issue("ONE", "Summary", priority="NoSuchPriority")
+        result = await create_issue("ONE", "Summary", **kwargs)
 
         assert result["isError"] is True
-        assert result["error"]["code"] == "INVALID_PRIORITY"
+        assert result["error"]["code"] == code
 
     @pytest.mark.parametrize(
         "status,expected_code",

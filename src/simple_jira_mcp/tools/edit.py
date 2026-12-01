@@ -3,7 +3,7 @@
 from typing import Any
 
 from simple_jira_mcp.jira.edit import UpdateIssueParams
-from simple_jira_mcp.tools.create import MAX_SUMMARY_LENGTH
+from simple_jira_mcp.tools.create import normalize_issue_fields
 from simple_jira_mcp.tools.workflow import client_for_issue
 from simple_jira_mcp.utils.errors import (
     VALIDATION_ERROR,
@@ -36,19 +36,6 @@ async def update_issue(
         summary = summary.strip()
         if not summary:
             return error_response(VALIDATION_ERROR, "Summary must not be empty")
-        if len(summary) > MAX_SUMMARY_LENGTH:
-            return error_response(
-                VALIDATION_ERROR,
-                f"Summary exceeds maximum length of {MAX_SUMMARY_LENGTH} characters",
-            )
-    if priority is not None and not priority.strip():
-        return error_response(VALIDATION_ERROR, "Priority must not be empty")
-    if assignee_account_id is not None and not assignee_account_id.strip():
-        return error_response(
-            VALIDATION_ERROR,
-            "Assignee account ID must not be empty. To unassign, pass "
-            'fields={"assignee": null}',
-        )
     params = UpdateIssueParams(
         summary=summary,
         description=description,
@@ -57,6 +44,9 @@ async def update_issue(
         assignee_account_id=assignee_account_id,
         fields=fields,
     )
+    field_error = normalize_issue_fields(params)
+    if field_error is not None:
+        return field_error
     return await client.update_issue(issue_key, params)
 
 

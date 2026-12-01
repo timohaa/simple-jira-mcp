@@ -4,11 +4,14 @@ import json
 import os
 from functools import partial
 from pathlib import Path
+from unittest.mock import AsyncMock
 
 import httpx
 import pytest
 
 from simple_jira_mcp.config import load_configs, reset_config_state
+from simple_jira_mcp.jira import client as jira_client
+from simple_jira_mcp.jira.client import JiraClient
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
@@ -59,6 +62,27 @@ def two_configs(clean_config):
     ]
     os.environ["JIRA_CONFIG_JSON"] = json.dumps(config_data)
     return load_configs()
+
+
+@pytest.fixture
+def client_method(two_configs, monkeypatch):
+    """Replace one JiraClient method with a mock and record the configs used."""
+
+    def _apply(name):
+        method = AsyncMock(return_value={"success": True})
+        method.configs = []
+        real_client = JiraClient
+
+        def make_client(config):
+            method.configs.append(config)
+            client = real_client(config)
+            setattr(client, name, method)
+            return client
+
+        monkeypatch.setattr(jira_client, "JiraClient", make_client)
+        return method
+
+    return _apply
 
 
 @pytest.fixture

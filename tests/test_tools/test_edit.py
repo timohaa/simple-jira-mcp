@@ -1,11 +1,8 @@
 """Tests for update_issue and delete_issue tool validation and config selection."""
 
-from unittest.mock import AsyncMock
-
 import pytest
 
-from simple_jira_mcp.jira import client as jira_client
-from simple_jira_mcp.jira.client import JiraClient, UpdateIssueParams
+from simple_jira_mcp.jira.client import UpdateIssueParams
 from simple_jira_mcp.tools import edit
 
 TOOL_ARGUMENTS = [
@@ -15,27 +12,6 @@ TOOL_ARGUMENTS = [
 
 
 pytestmark = pytest.mark.usefixtures("clean_config")
-
-
-@pytest.fixture
-def client_method(two_configs, monkeypatch):
-    """Replace one JiraClient method with a mock and record the configs used."""
-
-    def _apply(name):
-        method = AsyncMock(return_value={"success": True})
-        method.configs = []
-        real_client = JiraClient
-
-        def make_client(config):
-            method.configs.append(config)
-            client = real_client(config)
-            setattr(client, name, method)
-            return client
-
-        monkeypatch.setattr(jira_client, "JiraClient", make_client)
-        return method
-
-    return _apply
 
 
 @pytest.mark.parametrize("tool_name,kwargs", TOOL_ARGUMENTS)
@@ -86,9 +62,9 @@ async def test_update_issue_forwards_params(client_method):
         "ONE-123",
         summary="  Title  ",
         description="",
-        priority="High",
+        priority=" High ",
         labels=[],
-        assignee_account_id="acc",
+        assignee_account_id=" acc ",
         fields={"duedate": None},
     )
 
@@ -102,6 +78,16 @@ async def test_update_issue_forwards_params(client_method):
             assignee_account_id="acc",
             fields={"duedate": None},
         ),
+    )
+
+
+async def test_update_issue_unassigns_with_null_field(client_method):
+    method = client_method("update_issue")
+
+    await edit.update_issue("ONE-123", fields={"assignee": None})
+
+    method.assert_awaited_once_with(
+        "ONE-123", UpdateIssueParams(fields={"assignee": None})
     )
 
 

@@ -4,7 +4,6 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from simple_jira_mcp.jira import client as jira_client
 from simple_jira_mcp.jira.client import JiraClient
 from simple_jira_mcp.tools import workflow
 
@@ -50,25 +49,16 @@ async def test_unknown_config(two_configs, tool_name, kwargs):
     "config_id,used_config", [(None, "default"), ("second", "second")]
 )
 async def test_config_and_key_normalization(
-    two_configs, monkeypatch, tool_name, kwargs, config_id, used_config
+    client_method, tool_name, kwargs, config_id, used_config
 ):
-    method = AsyncMock(return_value={"success": True})
-    constructor = []
-    real_client = JiraClient
+    method = client_method(tool_name)
 
-    def make_client(config):
-        constructor.append(config)
-        client = real_client(config)
-        setattr(client, tool_name, method)
-        return client
-
-    monkeypatch.setattr(jira_client, "JiraClient", make_client)
     result = await getattr(workflow, tool_name)(
         " one-123 ", config_id=config_id, **kwargs
     )
 
     assert result == {"success": True}
-    assert [config.id for config in constructor] == [used_config]
+    assert [config.id for config in method.configs] == [used_config]
     assert method.await_args.args[0] == "ONE-123"
 
 
