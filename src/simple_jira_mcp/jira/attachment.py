@@ -96,14 +96,19 @@ class AttachmentOperation(JiraClientBase):
     async def _write_stream(response: httpx.Response, target: anyio.Path) -> int:
         """Write the response body to target in chunks; return the byte count."""
         size_bytes = 0
+        file = await target.open("wb")
         try:
-            async with await target.open("wb") as file:
+            try:
                 async for chunk in response.aiter_bytes():
                     await file.write(chunk)
                     size_bytes += len(chunk)
-        except (httpx.RequestError, OSError):
+            finally:
+                with anyio.CancelScope(shield=True):
+                    await file.aclose()
+        except BaseException:
             # Don't leave a truncated file that looks like a finished download.
-            await target.unlink(missing_ok=True)
+            with anyio.CancelScope(shield=True):
+                await target.unlink(missing_ok=True)
             raise
         return size_bytes
 

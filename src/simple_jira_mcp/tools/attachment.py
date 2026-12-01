@@ -16,8 +16,10 @@ from simple_jira_mcp.utils.validation import validate_attachment_id, validate_is
 
 def _resolve_output_dir(output_dir: str | None) -> Path | ErrorResponse:
     """Return the directory to save into, defaulting to the working directory."""
-    if not output_dir:
+    if output_dir is None:
         return Path.cwd()
+    if not output_dir.strip():
+        return error_response(VALIDATION_ERROR, "Output directory cannot be blank")
     out_path = Path(output_dir)
     if not out_path.exists():
         return error_response(

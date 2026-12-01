@@ -1,7 +1,9 @@
 """Tests for JiraClient download_attachment operations."""
 
 from pathlib import Path
+from unittest.mock import AsyncMock
 
+import anyio
 import httpx
 import pytest
 
@@ -173,3 +175,53 @@ async def test_download_of_missing_attachment_is_not_found(client, replay, tmp_p
 
     assert result["error"]["code"] == "ATTACHMENT_NOT_FOUND"
     assert list(tmp_path.iterdir()) == []
+
+
+@pytest.mark.parametrize("directory", [False, True], ids=["read-only", "directory"])
+async def test_failed_open_preserves_existing_target(
+    client, replay, tmp_path, monkeypatch, directory
+):
+    replay("download_attachment")
+    issue_dir = tmp_path / "ONE-1"
+    issue_dir.mkdir()
+    (issue_dir / "notes.txt").write_bytes(b"first")
+    target = issue_dir / "notes-10007.txt"
+    if directory:
+        target.mkdir()
+    else:
+        target.write_bytes(b"original")
+        monkeypatch.setattr(
+            anyio.Path, "open", AsyncMock(side_effect=PermissionError("read only"))
+        )
+
+    unlink = AsyncMock(side_effect=OSError("cleanup masked the open error"))
+    if directory:
+        monkeypatch.setattr(anyio.Path, "unlink", unlink)
+    result = await client.download_attachment("10007", tmp_path, "ONE-1", "notes.txt")
+
+    assert result["error"]["code"] == "DOWNLOAD_FAILED"
+    if directory:
+        assert target.is_dir()
+        unlink.assert_not_awaited()
+    else:
+        assert target.read_bytes() == b"original"
+        assert result["error"]["message"] == "File write failed: read only"
+
+
+async def test_cancelled_download_removes_partial_file(
+    client, replay, tmp_path, monkeypatch
+):
+    replay("download_attachment")
+    write = anyio.AsyncFile.write
+    with anyio.CancelScope() as scope:
+
+        async def cancel_after_write(file, chunk):
+            await write(file, chunk)
+            scope.cancel()
+            await anyio.lowlevel.checkpoint()
+
+        monkeypatch.setattr(anyio.AsyncFile, "write", cancel_after_write)
+        await client.download_attachment("10007", tmp_path, "ONE-1", "notes.txt")
+
+    assert scope.cancelled_caught
+    assert list((tmp_path / "ONE-1").iterdir()) == []

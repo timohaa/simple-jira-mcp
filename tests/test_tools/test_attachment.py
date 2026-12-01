@@ -21,9 +21,18 @@ class TestDownloadAttachmentValidation:
             ("", "12345", "issue key"),
             ("   ", "12345", "issue key"),
             ("invalid", "12345", "format"),
+            ("ONE-123", "", "attachment id"),
+            ("ONE-123", "abc", "numeric"),
+        ],
+        ids=[
+            "empty-key",
+            "blank-key",
+            "bad-key-format",
+            "empty-attachment-id",
+            "non-numeric-attachment-id",
         ],
     )
-    async def test_issue_key_validation_errors(
+    async def test_key_and_id_validation_errors(
         self, mock_config, issue_key, attachment_id, msg_snippet
     ):
         result = await download_attachment(issue_key, attachment_id)
@@ -32,21 +41,14 @@ class TestDownloadAttachmentValidation:
         assert result["error"]["code"] == "VALIDATION_ERROR"
         assert msg_snippet in result["error"]["message"].lower()
 
-    @pytest.mark.parametrize(
-        "attachment_id,msg_snippet",
-        [
-            ("", "attachment id"),
-            ("abc", "numeric"),
-        ],
-    )
-    async def test_attachment_id_validation_errors(
-        self, mock_config, attachment_id, msg_snippet
-    ):
-        result = await download_attachment("ONE-123", attachment_id)
+    @pytest.mark.parametrize("output_dir", ["", " "])
+    async def test_blank_output_dir_returns_error(self, clean_config, output_dir):
+        result = await download_attachment("ONE-123", "12345", output_dir=output_dir)
 
-        assert result["isError"] is True
-        assert result["error"]["code"] == "VALIDATION_ERROR"
-        assert msg_snippet in result["error"]["message"].lower()
+        assert result["error"] == {
+            "code": "VALIDATION_ERROR",
+            "message": "Output directory cannot be blank",
+        }
 
     async def test_nonexistent_output_dir_returns_error(self, mock_config):
         result = await download_attachment(
@@ -69,14 +71,15 @@ class TestDownloadAttachmentValidation:
         assert result["error"]["code"] == "VALIDATION_ERROR"
         assert "not a directory" in result["error"]["message"].lower()
 
-    async def test_missing_config_returns_error(self, clean_config):
-        result = await download_attachment("ONE-123", "12345")
+    @pytest.mark.parametrize(
+        "config_id,fixture_name",
+        [(None, "clean_config"), ("unknown", "mock_config")],
+        ids=["no-configs", "unknown-id"],
+    )
+    async def test_config_errors(self, request, config_id, fixture_name):
+        request.getfixturevalue(fixture_name)
 
-        assert result["isError"] is True
-        assert result["error"]["code"] == "CONFIG_NOT_FOUND"
-
-    async def test_unknown_config_id_returns_error(self, mock_config):
-        result = await download_attachment("ONE-123", "12345", config_id="unknown")
+        result = await download_attachment("ONE-123", "12345", config_id=config_id)
 
         assert result["isError"] is True
         assert result["error"]["code"] == "CONFIG_NOT_FOUND"
@@ -153,25 +156,18 @@ class TestDownloadAttachmentSuccess:
 
 class TestDownloadAttachmentApiErrors:
     @pytest.mark.parametrize(
-        "issue_response,expected_code",
+        "issue_response",
         [
-            (
-                {"isError": True, "error": {"code": "ISSUE_NOT_FOUND"}},
-                "ISSUE_NOT_FOUND",
-            ),
-            ({"isError": True, "error": {"code": "AUTH_FAILED"}}, "AUTH_FAILED"),
-            (
-                {
-                    "isError": True,
-                    "error": {"code": "RATE_LIMITED", "message": "Too many requests"},
-                },
-                "RATE_LIMITED",
-            ),
+            {"isError": True, "error": {"code": "ISSUE_NOT_FOUND"}},
+            {"isError": True, "error": {"code": "AUTH_FAILED"}},
+            {
+                "isError": True,
+                "error": {"code": "RATE_LIMITED", "message": "Too many requests"},
+            },
         ],
+        ids=["not-found", "auth-failed", "rate-limited"],
     )
-    async def test_issue_fetch_errors(
-        self, mock_config, temp_dir, issue_response, expected_code
-    ):
+    async def test_issue_fetch_errors(self, mock_config, temp_dir, issue_response):
         with patch(
             "simple_jira_mcp.jira.client.JiraClient.get_issue",
             new_callable=AsyncMock,
@@ -180,7 +176,6 @@ class TestDownloadAttachmentApiErrors:
             result = await download_attachment("ONE-123", "12345", output_dir=temp_dir)
 
         assert result == issue_response
-        assert result["error"]["code"] == expected_code
 
     async def test_attachment_not_found_on_issue(self, mock_config, temp_dir):
         issue_response = {
@@ -226,5 +221,4 @@ class TestDownloadAttachmentApiErrors:
             mock_download.return_value = error_response
             result = await download_attachment("ONE-123", "12345", output_dir=temp_dir)
 
-        assert result["isError"] is True
-        assert result["error"]["code"] == "DOWNLOAD_FAILED"
+        assert result == error_response
