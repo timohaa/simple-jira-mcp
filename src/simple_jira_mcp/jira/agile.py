@@ -20,7 +20,7 @@ from simple_jira_mcp.utils.errors import (
 BOARD_PATH = f"{AGILE_BASE}/board"
 SPRINT_PATH = f"{AGILE_BASE}/sprint"
 PAGE_SIZE = 50
-# Jira rejects a sprint move request with more issues than this.
+# Jira moves at most this many issues per sprint request.
 MAX_ISSUES_PER_MOVE = 50
 
 
