@@ -82,8 +82,9 @@ def _parse_config(item: object) -> JiraConfig:
         The validated configuration.
 
     Raises:
-        ValueError: If a required field is missing or empty, or the URL is
-            not a bare https origin with an optional path.
+        ValueError: If the item is not an object, a required field is missing,
+            not a string or empty, the URL is not a valid https URL without
+            query or fragment, or the timeout is invalid.
     """
     if not isinstance(item, dict):
         msg = "Each config must be an object"

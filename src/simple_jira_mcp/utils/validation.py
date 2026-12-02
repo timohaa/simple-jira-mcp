@@ -172,7 +172,8 @@ def sanitize_filename(filename: str) -> str:
         filename: The original filename.
 
     Returns:
-        A safe filename with dangerous characters removed.
+        A safe filename: directory parts dropped, reserved characters replaced
+        with underscores.
     """
     # Normalize separators to handle Windows and POSIX paths alike.
     safe = filename.replace("\\", "/").split("/")[-1]
