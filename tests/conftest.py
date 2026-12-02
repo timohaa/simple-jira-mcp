@@ -16,6 +16,33 @@ from simple_jira_mcp.jira.client import JiraClient
 FIXTURES = Path(__file__).parent / "fixtures"
 
 
+@pytest.fixture(autouse=True)
+def block_network(monkeypatch):
+    """Fail any test that sends a real HTTP request.
+
+    Mock transports are unaffected. Yields the URLs of the refused requests;
+    a refusal that the code under test swallows still fails the test at
+    teardown.
+    """
+    refused: list[str] = []
+
+    def refuse(_transport, request):
+        refused.append(str(request.url))
+        raise AssertionError(
+            f"Test sent a real HTTP request: {request.method} {request.url}"
+        )
+
+    async def refuse_async(transport, request):
+        refuse(transport, request)
+
+    monkeypatch.setattr(httpx.HTTPTransport, "handle_request", refuse)
+    monkeypatch.setattr(httpx.AsyncHTTPTransport, "handle_async_request", refuse_async)
+
+    yield refused
+
+    assert not refused, f"Test sent real HTTP requests: {refused}"
+
+
 @pytest.fixture
 def clean_config():
     """Reset config state before and after each test."""

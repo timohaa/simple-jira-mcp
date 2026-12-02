@@ -15,6 +15,8 @@ apply here.
 ## Recorded data
 
 - Tests never call a live Jira. They replay responses stored in the repo.
+  The autouse `block_network` fixture fails any test that sends a request
+  without a mock transport.
 - `tests/fixtures/<scenario>.json` holds the HTTP exchanges of one client
   operation against a real Jira site. Replay one with the `replay` fixture:
   `jira = replay("search")`. Pass a list of names to replay several
