@@ -14,8 +14,10 @@ from simple_jira_mcp.utils.errors import is_error
 @pytest.fixture
 def configs(two_configs):
     jira_client._clients.clear()
+    jira_client._retired.clear()
     yield two_configs
     jira_client._clients.clear()
+    jira_client._retired.clear()
 
 
 def test_http_client_uses_default_timeout(client):
@@ -109,6 +111,20 @@ async def test_close_clients_closes_and_empties_pool(configs):
     assert jira_client._clients == {}
     # Closing a session that never opened a connection is a no-op.
     await JiraClient(configs[0]).aclose()
+
+
+async def test_close_clients_closes_client_replaced_by_reload(configs):
+    before = get_client()
+    assert isinstance(before, JiraClient)
+    http = before._session.client
+
+    load_configs()
+    after = get_client()
+    await close_clients()
+
+    assert after is not before
+    assert http.is_closed
+    assert jira_client._retired == []
 
 
 def test_is_error_only_matches_error_payloads(configs):

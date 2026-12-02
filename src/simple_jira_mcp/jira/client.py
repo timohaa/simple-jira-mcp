@@ -216,6 +216,8 @@ class JiraClient:
 
 
 _clients: dict[str, JiraClient] = {}
+# Clients replaced by a config reload, kept until close_clients closes them.
+_retired: list[JiraClient] = []
 
 
 def get_client(config_id: str | None = None) -> JiraClient | ErrorResponse:
@@ -240,13 +242,17 @@ def get_client(config_id: str | None = None) -> JiraClient | ErrorResponse:
     # Reloading the configuration replaces the JiraConfig objects, which
     # invalidates clients built from the old ones.
     if client is None or client.config is not config:
+        if client is not None:
+            _retired.append(client)
         client = JiraClient(config)
         _clients[config.id] = client
     return client
 
 
 async def close_clients() -> None:
-    """Close every pooled client. Called on server shutdown."""
+    """Close every pooled and retired client. Called on server shutdown."""
     while _clients:
         _, client = _clients.popitem()
         await client.aclose()
+    while _retired:
+        await _retired.pop().aclose()
