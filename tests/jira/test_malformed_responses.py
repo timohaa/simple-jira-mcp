@@ -114,6 +114,13 @@ async def test_attachment_without_id_or_size(client, replay, attachment):
     assert result["attachments"][0]["size_kb"] == 0
 
 
+async def test_attachment_with_non_string_filename(client, replay):
+    body = {"fields": {"attachment": [{"id": "1", "filename": 123}]}}
+    replay("get_issue", {0: httpx.Response(200, json=body)})
+    result = await client.get_issue("ONE-1")
+    assert result["attachments"][0]["filename"] is None
+
+
 async def test_search_null_issues(client, replay):
     replay("search", {0: httpx.Response(200, json={"issues": None})})
     result = await client.search("project = ONE")

@@ -251,10 +251,11 @@ class JiraClientBase:
             size_bytes = att.get("size")
             if not isinstance(size_bytes, (int, float)):
                 size_bytes = 0
+            filename = att.get("filename")
             attachments.append(
                 {
                     "id": jira_id(att.get("id")),
-                    "filename": att.get("filename"),
+                    "filename": filename if isinstance(filename, str) else None,
                     "size_kb": round(size_bytes / 1024, 2),
                     "mime_type": att.get("mimeType"),
                     "created": att.get("created"),
