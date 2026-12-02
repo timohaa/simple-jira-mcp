@@ -18,4 +18,4 @@
 - **Convert descriptions and comments**: Jira Cloud uses Atlassian Document
   Format for
   descriptions/comments. Convert ADF → plain text when returning data,
-  plain text → ADF when creating. See `jira/adf.py`.
+  plain text → ADF when creating. See `src/simple_jira_mcp/jira/adf.py`.

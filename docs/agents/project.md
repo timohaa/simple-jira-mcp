@@ -4,13 +4,6 @@ MCP server providing Jira Cloud integration for AI agents via stdio transport.
 See `API_REFERENCE.md` for
 tool schemas, error codes, and JQL patterns.
 
-## No stdout
-
-**NEVER** write to stdout — not `print()`, not any library default.
-Stdout is the MCP JSON-RPC transport channel. Any stray output corrupts the
-protocol and breaks the server silently.
-Use `stderr` via the `logging` module for all diagnostics.
-
 ## Commands
 
 `./check.sh` runs lint, mypy and the tests; `./check.sh -h` lists the flags
@@ -31,7 +24,7 @@ stay over a limit, but only for a valid reason recorded in a comment at that
 code.
 
 Install once (needs `tokei`, e.g. `brew install tokei`):
-`claude mcp add --scope user scopewalker-mcp -- npx -y scopewalker-mcp`.
+`claude mcp add --scope user scopewalker -- npx -y scopewalker-mcp`.
 Source and docs: <https://github.com/timohaa/scopewalker-mcp>
 
 ## Behavior

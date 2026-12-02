@@ -8,7 +8,7 @@ apply here.
 ```bash
 ./check.sh -t                                   # all tests
 ./check.sh -c                                   # with coverage
-./check.sh -t -- tests/jira/test_search.py      # one module
+./check.sh -t -- tests/jira/test_client_pool.py # one module
 ./check.sh -t -- --lf -x                        # last failed, stop at first
 ```
 
@@ -17,8 +17,9 @@ apply here.
 - Tests never call a live Jira. They replay responses stored in the repo.
 - `tests/fixtures/<scenario>.json` holds the HTTP exchanges of one client
   operation against a real Jira site. Replay one with the `replay` fixture:
-  `jira = replay("search")`. It fails the test if the client sends a request
-  the recording does not contain.
+  `jira = replay("search")`. Pass a list of names to replay several
+  recordings in order: `replay(["get_issue", "get_transitions"])`. It fails
+  the test if the client sends a request the recording does not contain.
 - Add or refresh recordings with
   `python -m tests.fixtures.record --project <KEY> [--config-id <ID>]`. It
   reads configs from `JIRA_CONFIG_JSON` and uses the first one unless you
@@ -32,8 +33,8 @@ apply here.
   - Site: `https://example.atlassian.net`.
   - Project key: `ONE`. The project name is `Project One`.
   - Issue keys: `ONE-1`, `ONE-2` and so on, numbered in order of first
-    appearance across the run. Keys with more than six digits stay as
-    recorded.
+    appearance across the run. Issue numbers with more than six digits stay
+    as recorded.
   - Email: `user@example.com`.
   - Account IDs: `account-1`, `account-2` and so on.
   - Display names: `User 1`, `User 2` and so on.
@@ -92,4 +93,3 @@ apply here.
 ## Conventions
 
 - pytest with `pytest-asyncio` in auto mode: write `async def test_...`.
-- Never write to stdout in test code.
