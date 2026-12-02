@@ -58,20 +58,22 @@ class TestCreateIssueValidation:
 
         assert jira.sent(0)["fields"]["project"] == {"key": "ONE"}
 
-    @pytest.mark.parametrize("summary", ["", "   "])
-    async def test_summary_required(self, mock_config, summary):
+    @pytest.mark.parametrize(
+        "summary,message",
+        [
+            ("", "Summary is required"),
+            ("   ", "Summary is required"),
+            ("x" * 256, "Summary exceeds maximum length of 255 characters"),
+        ],
+        ids=["empty", "blank", "too-long"],
+    )
+    async def test_summary_validation(self, mock_config, summary, message):
         result = await create_issue("ONE", summary)
 
-        assert result["isError"] is True
-        assert result["error"]["code"] == "VALIDATION_ERROR"
-
-    async def test_summary_too_long_returns_error(self, mock_config):
-        long_summary = "x" * 256
-        result = await create_issue("ONE", long_summary)
-
-        assert result["isError"] is True
-        assert result["error"]["code"] == "VALIDATION_ERROR"
-        assert "255" in result["error"]["message"]
+        assert result == {
+            "isError": True,
+            "error": {"code": "VALIDATION_ERROR", "message": message},
+        }
 
     @pytest.mark.parametrize(
         "config_id,fixture_name",

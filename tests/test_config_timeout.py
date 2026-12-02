@@ -86,14 +86,9 @@ class TestLoadConfigsTimeout:
         with pytest.raises(ValueError, match=match):
             load_configs()
 
-    def test_error_names_the_config(self, clean_config):
-        self._set_env(timeout=-1, config_id="work")
-
-        with pytest.raises(ValueError, match="Config 'work'"):
-            load_configs()
-
-    def test_error_names_the_trimmed_config_id(self, clean_config):
-        self._set_env(timeout=-1, config_id="  work  ")
+    @pytest.mark.parametrize("config_id", ["work", "  work  "], ids=["plain", "padded"])
+    def test_error_names_the_trimmed_config_id(self, clean_config, config_id):
+        self._set_env(timeout=-1, config_id=config_id)
 
         with pytest.raises(ValueError, match="Config 'work' has invalid 'timeout'"):
             load_configs()

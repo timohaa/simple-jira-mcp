@@ -20,20 +20,17 @@ def configs(two_configs):
     jira_client._retired.clear()
 
 
-def test_http_client_uses_default_timeout(client):
-    timeout = client._session.client.timeout
+@pytest.mark.parametrize(
+    "overrides,seconds", [({}, 30.0), ({"timeout": 5.0}, 5.0)], ids=["default", "5s"]
+)
+def test_http_client_uses_config_timeout(client, overrides, seconds):
+    config = replace(client.config, **overrides)
+    timeout = JiraClient(config)._session.client.timeout
 
-    assert timeout.connect == 30.0
-    assert timeout.read == 30.0
-
-
-def test_http_client_uses_config_timeout(client):
-    timeout = JiraClient(replace(client.config, timeout=5.0))._session.client.timeout
-
-    assert timeout.connect == 5.0
-    assert timeout.read == 5.0
-    assert timeout.write == 5.0
-    assert timeout.pool == 5.0
+    assert timeout.connect == seconds
+    assert timeout.read == seconds
+    assert timeout.write == seconds
+    assert timeout.pool == seconds
 
 
 def test_get_client_reuses_client_per_config(configs):
@@ -77,18 +74,16 @@ def test_get_client_without_configs():
     assert result["error"]["message"] == "No configuration available"
 
 
-async def test_operations_share_one_authenticated_http_client(client, monkeypatch):
+async def test_operations_share_one_authenticated_http_client(
+    client, replay, monkeypatch
+):
+    jira = replay(["get_issue", "get_transitions"])
     created = []
-    requests = []
-    real_async_client = httpx.AsyncClient
-
-    def handler(request):
-        requests.append(request)
-        return httpx.Response(200, json={"key": "ONE-1", "transitions": []})
+    open_replay_client = httpx.AsyncClient
 
     def factory(**kwargs):
         created.append(kwargs)
-        return real_async_client(transport=httpx.MockTransport(handler), **kwargs)
+        return open_replay_client(**kwargs)
 
     monkeypatch.setattr("simple_jira_mcp.jira.base.httpx.AsyncClient", factory)
 
@@ -96,8 +91,8 @@ async def test_operations_share_one_authenticated_http_client(client, monkeypatc
     await client.get_transitions("ONE-1")
 
     assert len(created) == 1
-    assert len(requests) == 2
-    assert all(r.headers["authorization"].startswith("Basic ") for r in requests)
+    assert len(jira.requests) == 2
+    assert all(r.headers["authorization"].startswith("Basic ") for r in jira.requests)
 
 
 async def test_close_clients_closes_and_empties_pool(configs):

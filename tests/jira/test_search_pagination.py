@@ -23,49 +23,26 @@ async def test_search_follows_next_page_token(client, replay):
     assert second["is_last"] is False
 
 
-async def test_search_derives_is_last_from_token_when_absent(
-    client, patch_async_client
-):
-    """Test a missing isLast does not mask a further page of results."""
-
-    async def handler(_: httpx.Request) -> httpx.Response:
-        body = {"nextPageToken": "token_page_2", "issues": []}
-        return httpx.Response(200, json=body)
-
-    transport = httpx.MockTransport(handler)
-    patch_async_client(transport)
-
-    result = await client.search("project = ONE")
-
-    assert result["is_last"] is False
-    assert result["next_page_token"] == "token_page_2"
-
-
 @pytest.mark.parametrize(
-    "token,expected", [("token_page_2", False), (None, True)], ids=["token", "no-token"]
+    "body,is_last,token",
+    [
+        ({"nextPageToken": "token_page_2"}, False, "token_page_2"),
+        ({}, True, None),
+        ({"isLast": None, "nextPageToken": "token_page_2"}, False, "token_page_2"),
+        ({"isLast": None, "nextPageToken": None}, True, None),
+    ],
+    ids=["absent-token", "absent-no-token", "null-token", "null-no-token"],
 )
-async def test_search_null_is_last_falls_back_to_token(
-    client, patch_async_client, token, expected
+async def test_search_without_boolean_is_last_falls_back_to_token(
+    client, replay, body, is_last, token
 ):
-    """Test a null isLast is derived from the token, never passed through."""
-    body = {"isLast": None, "nextPageToken": token, "issues": []}
-    patch_async_client(httpx.MockTransport(lambda _: httpx.Response(200, json=body)))
+    """A missing or null isLast is derived from the token, never passed through.
+
+    The site always sends a boolean isLast, so these bodies are built faults.
+    """
+    replay("search", {0: httpx.Response(200, json={**body, "issues": []})})
 
     result = await client.search("project = ONE")
 
-    assert result["is_last"] is expected
-
-
-async def test_search_is_last_when_no_token_and_no_flag(client, patch_async_client):
-    """Test a response with neither isLast nor a token ends pagination."""
-
-    async def handler(_: httpx.Request) -> httpx.Response:
-        return httpx.Response(200, json={"issues": []})
-
-    transport = httpx.MockTransport(handler)
-    patch_async_client(transport)
-
-    result = await client.search("project = ONE")
-
-    assert result["is_last"] is True
-    assert "next_page_token" not in result
+    assert result["is_last"] is is_last
+    assert result.get("next_page_token") == token

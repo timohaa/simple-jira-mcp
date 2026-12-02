@@ -1,7 +1,5 @@
 """Tests for sprint listing pagination, board skipping and move batching."""
 
-import json
-
 import httpx
 import pytest
 
@@ -201,33 +199,24 @@ async def test_list_sprints_connection_error(client, patch_async_client):
     assert result["error"]["code"] == "JIRA_ERROR"
 
 
-async def test_move_issues_batches_of_50(client, patch_async_client):
-    batches = []
-
-    def handler(request):
-        batches.append(json.loads(request.read())["issues"])
-        return httpx.Response(204)
+async def test_move_issues_batches_of_50(client, replay):
+    jira = replay(["move_issues_to_sprint"] * 3)
 
     keys = [f"ONE-{i}" for i in range(1, 121)]
-    patch_async_client(httpx.MockTransport(handler))
-    result = await client.move_issues_to_sprint(12, keys)
+    result = await client.move_issues_to_sprint(3, keys)
 
-    assert [len(batch) for batch in batches] == [50, 50, 20]
-    assert result == {"sprint_id": 12, "moved": keys}
+    assert [len(jira.sent(i)["issues"]) for i in range(3)] == [50, 50, 20]
+    assert jira.sent(2)["issues"][-1] == "ONE-120"
+    assert result == {"sprint_id": 3, "moved": keys}
 
 
-async def test_move_issues_partial_failure_reports_moved(client, patch_async_client):
-    calls = []
-
-    def handler(request):
-        calls.append(request)
-        if len(calls) == 1:
-            return httpx.Response(204)
-        return httpx.Response(400, json={"errorMessages": ["Sprint is closed"]})
+async def test_move_issues_partial_failure_reports_moved(client, replay):
+    """The second batch fails with a built 400 after the first was recorded."""
+    fault = httpx.Response(400, json={"errorMessages": ["Sprint is closed"]})
+    replay(["move_issues_to_sprint"] * 2, {1: fault})
 
     keys = [f"ONE-{i}" for i in range(1, 52)]
-    patch_async_client(httpx.MockTransport(handler))
-    result = await client.move_issues_to_sprint(12, keys)
+    result = await client.move_issues_to_sprint(3, keys)
 
     assert result["error"]["code"] == "VALIDATION_ERROR"
     assert result["error"]["message"].startswith("Sprint is closed Already moved")

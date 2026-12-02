@@ -139,12 +139,18 @@ class Replay:
 def replay(patch_async_client):
     """Replay `tests/fixtures/<name>.json`, a recording of a real Jira site.
 
+    Pass a list of names to replay several recordings back to back.
     `faults` maps a request index to a response returned in place of the
     recorded one, for failures a live site cannot be made to produce.
     """
 
     def _start(name, faults=None):
-        exchanges = json.loads((FIXTURES / f"{name}.json").read_text())
+        names = [name] if isinstance(name, str) else name
+        exchanges = [
+            exchange
+            for each in names
+            for exchange in json.loads((FIXTURES / f"{each}.json").read_text())
+        ]
         player = Replay(exchanges, faults or {})
         patch_async_client(httpx.MockTransport(player))
         return player

@@ -8,27 +8,24 @@ import httpx
 import pytest
 
 
-async def test_download_attachment_sanitizes_filename(client, replay, tmp_path):
-    """Test download_attachment sanitizes filenames to prevent path traversal."""
+@pytest.mark.parametrize(
+    "filename,saved_as",
+    [("../../etc/passwd.txt", "passwd.txt"), ("..", "attachment")],
+    ids=["path-traversal", "dot-only"],
+)
+async def test_download_attachment_sanitizes_filename(
+    client, replay, tmp_path, filename, saved_as
+):
+    """Unsafe filenames are reduced to a safe name inside the issue directory."""
     jira = replay("download_attachment")
 
     result = await client.download_attachment(
-        "10007", tmp_path, "ONE-1", filename="../../etc/passwd.txt"
+        "10007", tmp_path, "ONE-1", filename=filename
     )
 
     assert str(jira.requests[0].url).endswith("/rest/api/3/attachment/content/10007")
     assert result["success"] is True
-    assert Path(result["path"]) == tmp_path / "ONE-1" / "passwd.txt"
-    assert Path(result["path"]).read_bytes() == b"recorded attachment\n"
-
-
-async def test_download_attachment_dot_only_filename(client, replay, tmp_path):
-    """Test dot-only filenames fall back to a safe name instead of a directory."""
-    replay("download_attachment")
-
-    result = await client.download_attachment("10007", tmp_path, "ONE-1", filename="..")
-
-    assert Path(result["path"]) == tmp_path / "ONE-1" / "attachment"
+    assert Path(result["path"]) == tmp_path / "ONE-1" / saved_as
     assert Path(result["path"]).read_bytes() == b"recorded attachment\n"
 
 
