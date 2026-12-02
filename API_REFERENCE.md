@@ -256,9 +256,12 @@ Example inputs:
   attachment ID is appended to the stem (`log.txt` → `log-10042.txt`) so
   same-named attachments on one issue do not overwrite each other.
   Downloading the same attachment again overwrites its suffixed copy.
+  A symlink at the first path counts as taken. A symlink at the suffixed
+  path returns `DOWNLOAD_FAILED`, except on Windows, where it is followed.
 - Returns: `{"success": true, "filename": str, "path": str, "size_kb": float,
-  "mime_type": str}`. `filename` is the sanitized name and `mime_type` comes
-  from the download response's `content-type` header.
+  "mime_type": str}`. `filename` is the saved name: the sanitized name, with
+  the attachment ID appended when one was added. `mime_type` comes from the
+  download response's `content-type` header.
 - The body is streamed to disk in chunks, so memory use does not grow with
   attachment size. There is no size cap. A download that fails partway or
   is cancelled removes its partial file.
@@ -329,7 +332,7 @@ Example inputs:
 - Any one of those keywords satisfies the check. For example,
   `status = "Done"` searches every project the account can see.
 - `limit` must be 1-100 (enforced by the input schema).
-- `issue_key` pattern: `^[A-Z][A-Z0-9]+-\d+$`;
+- `issue_key` pattern: `^[A-Z][A-Z0-9]+-[0-9]+$`;
   `project_key`: `^[A-Z][A-Z0-9]+$`. Both are trimmed and upper-cased first.
 - `attachment_id` must be numeric.
 - `list_sprints` needs `project_key` or `board_id`. `sprint_id` and `board_id`

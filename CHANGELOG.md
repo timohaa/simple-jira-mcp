@@ -23,9 +23,23 @@ and the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
   host, or a non-finite `timeout`
 - Startup rejects a config URL with a malformed port, a query string or a
   fragment
+- Issue keys, project keys and attachment IDs accept ASCII digits only and
+  reject a trailing newline
+- `search_issues` rejects a boolean `limit`
 
 ### Fixed
 
+- `download_attachment` no longer writes through a symlink. A symlink at the
+  target path counts as taken, and one at the ID-suffixed path returns
+  `DOWNLOAD_FAILED`
+- Parallel downloads of same-named attachments no longer write to the same
+  file
+- `search_issues` derives `is_last` from the next page token when Jira omits
+  `isLast` or sends a non-boolean value
+- `search_issues` ignores bounding keywords on later lines of a multi-line
+  `ORDER BY` clause when checking that a query is bounded
+- An attachment whose `filename` is not a string in Jira's response reports
+  `filename` as null
 - `download_attachment` no longer deletes an existing file when it cannot
   open the target, and removes the partial file when the download is
   cancelled
