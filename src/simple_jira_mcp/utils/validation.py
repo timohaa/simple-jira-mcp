@@ -132,7 +132,7 @@ def is_bounded_query(jql: str) -> bool:
     # Keywords inside quoted strings or the ORDER BY clause don't bound the
     # result set, so strip both before matching.
     jql_lower = re.sub(r'"(?:\\.|[^"\\])*"' r"|'(?:\\.|[^'\\])*'", " ", jql_lower)
-    jql_lower = re.sub(r"\border\s+by\b.*", " ", jql_lower)
+    jql_lower = re.sub(r"\border\s+by\b.*", " ", jql_lower, flags=re.DOTALL)
     return any(re.search(rf"\b{keyword}\b", jql_lower) for keyword in BOUNDING_KEYWORDS)
 
 

@@ -141,6 +141,7 @@ def test_validate_limit(limit, valid):
         (r"summary ~ 'say \'order by\' here' AND project = 'ONE'", True),
         (r"text ~ 'foo \'project = ONE\' bar'", False),
         ("project = ONE ORDER BY created DESC", True),
+        ('text ~ "a" ORDER BY\ncreated', False),
         # Reserved-word keys such as ON must be quoted for Jira's parser;
         # stripping the quoted value must not hide the project clause.
         ('project = "ON"', True),
@@ -163,6 +164,7 @@ def test_validate_limit(limit, valid):
         "escaped-single-order-by",
         "escaped-single-project",
         "with-order-by",
+        "order-by-across-newline",
         "quoted-reserved-project",
         "without-project-scope",
     ],
