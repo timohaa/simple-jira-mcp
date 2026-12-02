@@ -262,9 +262,8 @@ async def test_failed_open_preserves_existing_target(
         target.mkdir()
     else:
         target.write_bytes(b"original")
-        monkeypatch.setattr(
-            anyio.Path, "open", AsyncMock(side_effect=PermissionError("read only"))
-        )
+        open_file = AsyncMock(side_effect=PermissionError("read only"))
+        monkeypatch.setattr(anyio, "open_file", open_file)
 
     unlink = AsyncMock(side_effect=OSError("cleanup masked the open error"))
     if directory:
@@ -276,6 +275,7 @@ async def test_failed_open_preserves_existing_target(
         assert target.is_dir()
         unlink.assert_not_awaited()
     else:
+        assert open_file.await_args.args[0] == target
         assert target.read_bytes() == b"original"
         assert result["error"]["message"] == "File write failed: read only"
 
