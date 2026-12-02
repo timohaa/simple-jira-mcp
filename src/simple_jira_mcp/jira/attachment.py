@@ -1,6 +1,7 @@
 """Jira attachment download operation implementation."""
 
 import logging
+import os
 from pathlib import Path
 from typing import Any
 
@@ -27,6 +28,14 @@ from simple_jira_mcp.utils.validation import sanitize_filename
 
 logger = logging.getLogger(__name__)
 
+# Absent on Windows, where the flag adds nothing.
+_NOFOLLOW = getattr(os, "O_NOFOLLOW", 0)
+
+
+def _open_without_following(path: str, flags: int) -> int:
+    """Open path, failing instead of following a symlink in its last component."""
+    return os.open(path, flags | _NOFOLLOW, 0o666)
+
 
 class AttachmentOperation(JiraClientBase):
     """Handles Jira attachment download operations."""
@@ -43,6 +52,8 @@ class AttachmentOperation(JiraClientBase):
         The file is saved as `<output_dir>/<issue_key>/<filename>`. If that
         path is taken, the attachment ID is appended to the stem so that
         same-named attachments on one issue do not overwrite each other.
+        The path is claimed by creating it exclusively, so parallel downloads
+        cannot both take it. A symlink at either path is never written through.
 
         Args:
             attachment_id: The attachment ID.
@@ -63,9 +74,14 @@ class AttachmentOperation(JiraClientBase):
                     return status_error
 
                 await target.parent.mkdir(parents=True, exist_ok=True)
-                if await target.exists():
+                try:
+                    file = await target.open("xb")
+                except FileExistsError:
                     target = target.with_name(
                         f"{target.stem}-{attachment_id}{target.suffix}"
+                    )
+                    file = await anyio.open_file(
+                        target, "wb", opener=_open_without_following
                     )
                 logger.info(
                     "Downloading attachment %s for issue %s to %s",
@@ -73,7 +89,7 @@ class AttachmentOperation(JiraClientBase):
                     issue_key,
                     target,
                 )
-                size_bytes = await self._write_stream(response, target)
+                size_bytes = await self._write_stream(response, file, target)
                 content_type = response.headers.get(
                     "content-type", "application/octet-stream"
                 )
@@ -93,10 +109,11 @@ class AttachmentOperation(JiraClientBase):
         }
 
     @staticmethod
-    async def _write_stream(response: httpx.Response, target: anyio.Path) -> int:
-        """Write the response body to target in chunks; return the byte count."""
+    async def _write_stream(
+        response: httpx.Response, file: anyio.AsyncFile[bytes], target: anyio.Path
+    ) -> int:
+        """Write the response body to the open file at target; return the byte count."""
         size_bytes = 0
-        file = await target.open("wb")
         try:
             try:
                 async for chunk in response.aiter_bytes():
