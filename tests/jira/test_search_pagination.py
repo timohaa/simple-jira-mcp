@@ -1,6 +1,7 @@
 """Tests for JiraClient search pagination state."""
 
 import httpx
+import pytest
 
 
 async def test_search_follows_next_page_token(client, replay):
@@ -38,6 +39,21 @@ async def test_search_derives_is_last_from_token_when_absent(
 
     assert result["is_last"] is False
     assert result["next_page_token"] == "token_page_2"
+
+
+@pytest.mark.parametrize(
+    "token,expected", [("token_page_2", False), (None, True)], ids=["token", "no-token"]
+)
+async def test_search_null_is_last_falls_back_to_token(
+    client, patch_async_client, token, expected
+):
+    """Test a null isLast is derived from the token, never passed through."""
+    body = {"isLast": None, "nextPageToken": token, "issues": []}
+    patch_async_client(httpx.MockTransport(lambda _: httpx.Response(200, json=body)))
+
+    result = await client.search("project = ONE")
+
+    assert result["is_last"] is expected
 
 
 async def test_search_is_last_when_no_token_and_no_flag(client, patch_async_client):
