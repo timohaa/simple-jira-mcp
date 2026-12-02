@@ -6,12 +6,21 @@ from typing import Any
 
 AdfNode = dict[str, Any] | list[Any] | str | int | float | bool | None
 
-# Block nodes whose content is purely inline; each yields one text block.
-LEAF_BLOCK_TYPES = frozenset({"paragraph", "heading", "codeBlock"})
+# Smart Link cards that stand alone as a block; each renders as its URL.
+BLOCK_CARD_TYPES = frozenset({"blockCard", "embedCard"})
+
+# Block nodes that yield one text block each: those whose content is purely
+# inline, and the block cards.
+LEAF_BLOCK_TYPES = frozenset({"paragraph", "heading", "codeBlock"}) | BLOCK_CARD_TYPES
+
+# Leaves rendered from their attrs rather than from content.
+ATTR_LEAF_TYPES = (
+    frozenset({"inlineCard", "mention", "status", "emoji", "date"}) | BLOCK_CARD_TYPES
+)
 
 
 def _inline_label(node_type: str, attrs: dict[str, Any]) -> str:
-    """Render the visible label of an inline ADF leaf."""
+    """Render the visible label of an ADF leaf that carries it in attrs."""
     if node_type == "date":
         timestamp = attrs.get("timestamp")
         if isinstance(timestamp, str):
@@ -21,7 +30,7 @@ def _inline_label(node_type: str, attrs: dict[str, Any]) -> str:
             except (ValueError, OverflowError):
                 return ""
         return ""
-    if node_type == "inlineCard":
+    if node_type == "inlineCard" or node_type in BLOCK_CARD_TYPES:
         label = attrs.get("url")
     elif node_type == "emoji":
         label = attrs.get("text") or attrs.get("shortName")
@@ -57,7 +66,7 @@ def _inline_text(node: AdfNode) -> str:
     if node_type == "hardBreak":
         return "\n"
 
-    if node_type in ("inlineCard", "mention", "status", "emoji", "date"):
+    if node_type in ATTR_LEAF_TYPES:
         attrs = node.get("attrs")
         return _inline_label(node_type, attrs) if isinstance(attrs, dict) else ""
 

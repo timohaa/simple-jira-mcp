@@ -113,6 +113,48 @@ class TestAdfToText:
         """The recordings lack these inline nodes, so use ADF schema examples."""
         assert adf_to_text(_doc([node])) == expected
 
+    @pytest.mark.parametrize("card_type", ["blockCard", "embedCard"])
+    def test_block_card_is_its_own_block(self, card_type):
+        """The recordings lack block cards, so use ADF schema examples."""
+        adf = {
+            "type": "doc",
+            "version": 1,
+            "content": [
+                {"type": "paragraph", "content": [_text("Before")]},
+                {"type": card_type, "attrs": {"url": "https://example.com/page"}},
+                {"type": "paragraph", "content": [_text("After")]},
+            ],
+        }
+        assert adf_to_text(adf) == "Before\n\nhttps://example.com/page\n\nAfter"
+
+    @pytest.mark.parametrize("card_type", ["inlineCard", "blockCard", "embedCard"])
+    @pytest.mark.parametrize(
+        "card",
+        [
+            {},
+            {"attrs": None},
+            {"attrs": {}},
+            {"attrs": {"url": 42}},
+            {"attrs": {"data": {"@type": "Document", "name": "Page"}}},
+        ],
+        ids=["no-attrs", "null-attrs", "empty-attrs", "non-string-url", "data-only"],
+    )
+    def test_card_without_url_yields_no_text(self, card_type, card):
+        """A card with no usable URL is dropped; its neighbours are kept."""
+        node = {"type": card_type, **card}
+        if card_type == "inlineCard":
+            node = {"type": "paragraph", "content": [node]}
+        adf = {
+            "type": "doc",
+            "version": 1,
+            "content": [
+                {"type": "paragraph", "content": [_text("Before")]},
+                node,
+                {"type": "paragraph", "content": [_text("After")]},
+            ],
+        }
+        assert adf_to_text(adf) == "Before\n\nAfter"
+
 
 class TestTextToAdf:
     @pytest.mark.parametrize(
