@@ -9,6 +9,8 @@ and the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-02
+
 ### Changed
 
 - `search_issues` returns `VALIDATION_ERROR` for an empty `fields` list
