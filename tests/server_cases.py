@@ -1,4 +1,4 @@
-"""Expected schemas and call forwarding for every tool, used by test_server."""
+"""Expected schemas and call forwarding for every tool, used by the server tests."""
 
 # tool name -> (all properties, required properties)
 SCHEMAS = {
