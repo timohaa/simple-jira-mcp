@@ -146,9 +146,12 @@ Edit `~/.claude.json`:
 
 Verify with `claude mcp list`.
 
-### Gemini CLI
+### Google Antigravity
 
-Config file: `~/.gemini/settings.json`
+| Scope   | Config Path                        |
+|---------|------------------------------------|
+| Global  | `~/.gemini/config/mcp_config.json` |
+| Project | `.agents/mcp_config.json`          |
 
 ```json
 {
@@ -165,7 +168,8 @@ Config file: `~/.gemini/settings.json`
 }
 ```
 
-Verify with `/mcp` command in Gemini CLI.
+Applies to the Antigravity App, IDE, and CLI. Verify with `/mcp` in the CLI,
+or via `...` > MCP Servers in the App or IDE.
 
 ### OpenAI Codex CLI
 
