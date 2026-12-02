@@ -59,7 +59,7 @@ class TestLoadConfigsTimeout:
         assert configs[1].timeout == 30.0
 
     @pytest.mark.parametrize(
-        "item,match",
+        "item,reason",
         [
             ({"timeout": "30"}, "must be a number"),
             ({"timeout": True}, "must be a number"),
@@ -67,10 +67,24 @@ class TestLoadConfigsTimeout:
             ({"timeout": None}, "must be a number"),
             ({"timeout": 0}, "must be positive"),
             ({"timeout": -1}, "must be positive"),
+            ({"timeout": float("nan")}, "must be finite"),
+            ({"timeout": float("inf")}, "must be finite"),
+            ({"timeout": float("-inf")}, "must be finite"),
+            ({"timeout": 10**400}, "must be finite"),
         ],
-        ids=["string", "bool", "null", "zero", "negative"],
+        ids=[
+            "string",
+            "bool",
+            "null",
+            "zero",
+            "negative",
+            "nan",
+            "inf",
+            "negative-inf",
+            "overflows-float",
+        ],
     )
-    def test_rejects_invalid_timeout(self, clean_config, item, match):
+    def test_rejects_invalid_timeout(self, clean_config, item, reason):
         os.environ["JIRA_CONFIG_JSON"] = json.dumps(
             [
                 {
@@ -83,7 +97,9 @@ class TestLoadConfigsTimeout:
             ]
         )
 
-        with pytest.raises(ValueError, match=match):
+        with pytest.raises(
+            ValueError, match=f"^Config 'test' has invalid 'timeout': {reason}"
+        ):
             load_configs()
 
     @pytest.mark.parametrize("config_id", ["work", "  work  "], ids=["plain", "padded"])
@@ -91,15 +107,4 @@ class TestLoadConfigsTimeout:
         self._set_env(timeout=-1, config_id=config_id)
 
         with pytest.raises(ValueError, match="Config 'work' has invalid 'timeout'"):
-            load_configs()
-
-    @pytest.mark.parametrize(
-        "timeout", [float("nan"), float("inf"), float("-inf"), 10**400]
-    )
-    def test_requires_finite_float(self, clean_config, timeout):
-        self._set_env(timeout=timeout)
-
-        with pytest.raises(
-            ValueError, match="Config 'test' has invalid 'timeout': must be finite"
-        ):
             load_configs()

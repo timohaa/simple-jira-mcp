@@ -57,21 +57,6 @@ class TestLoadConfigs:
         assert configs[0].id == "work"
         assert configs[1].id == "personal"
 
-    def test_strips_trailing_slash_from_url(self, clean_config):
-        config_data = [
-            {
-                "id": "test",
-                "url": "https://test.atlassian.net/",
-                "email": "test@example.com",
-                "token": "test-token",
-            }
-        ]
-        os.environ["JIRA_CONFIG_JSON"] = json.dumps(config_data)
-
-        configs = load_configs()
-
-        assert configs[0].url == "https://test.atlassian.net"
-
     def test_raises_when_env_not_set(self, clean_config):
         if "JIRA_CONFIG_JSON" in os.environ:
             del os.environ["JIRA_CONFIG_JSON"]
@@ -109,61 +94,20 @@ class TestLoadConfigs:
 
 
 class TestGetConfig:
-    def test_returns_config_by_id(self, clean_config):
-        config_data = [
-            {
-                "id": "work",
-                "url": "https://work.atlassian.net",
-                "email": "work@example.com",
-                "token": "work-token",
-            },
-            {
-                "id": "personal",
-                "url": "https://personal.atlassian.net",
-                "email": "personal@example.com",
-                "token": "personal-token",
-            },
-        ]
-        os.environ["JIRA_CONFIG_JSON"] = json.dumps(config_data)
-        load_configs()
-
-        config = get_config("personal")
+    def test_returns_config_by_id(self, two_configs):
+        config = get_config("second")
 
         assert config is not None
-        assert config.id == "personal"
+        assert config.id == "second"
 
-    def test_returns_default_when_no_id(self, clean_config):
-        config_data = [
-            {
-                "id": "first",
-                "url": "https://first.atlassian.net",
-                "email": "first@example.com",
-                "token": "first-token",
-            },
-        ]
-        os.environ["JIRA_CONFIG_JSON"] = json.dumps(config_data)
-        load_configs()
-
+    def test_returns_default_when_no_id(self, two_configs):
         config = get_config(None)
 
         assert config is not None
-        assert config.id == "first"
+        assert config.id == "default"
 
-    def test_returns_none_for_unknown_id(self, clean_config):
-        config_data = [
-            {
-                "id": "test",
-                "url": "https://test.atlassian.net",
-                "email": "test@example.com",
-                "token": "test-token",
-            },
-        ]
-        os.environ["JIRA_CONFIG_JSON"] = json.dumps(config_data)
-        load_configs()
-
-        config = get_config("nonexistent")
-
-        assert config is None
+    def test_returns_none_for_unknown_id(self, mock_config):
+        assert get_config("nonexistent") is None
 
     def test_returns_none_when_no_configs(self, clean_config):
         config = get_config()
@@ -172,25 +116,8 @@ class TestGetConfig:
 
 
 class TestGetDefaultConfigId:
-    def test_returns_first_config_id(self, clean_config):
-        config_data = [
-            {
-                "id": "first",
-                "url": "https://first.atlassian.net",
-                "email": "first@example.com",
-                "token": "first-token",
-            },
-            {
-                "id": "second",
-                "url": "https://second.atlassian.net",
-                "email": "second@example.com",
-                "token": "second-token",
-            },
-        ]
-        os.environ["JIRA_CONFIG_JSON"] = json.dumps(config_data)
-        load_configs()
-
-        assert get_default_config_id() == "first"
+    def test_returns_first_config_id(self, two_configs):
+        assert get_default_config_id() == "default"
 
     def test_returns_none_when_no_configs(self, clean_config):
         assert get_default_config_id() is None
@@ -216,10 +143,20 @@ class TestConfigValidation:
         with pytest.raises(ValueError, match="must start with https://"):
             _load({"url": url})
 
-    def test_accepts_uppercase_scheme(self, clean_config):
-        assert _load({"url": "HTTPS://test.atlassian.net/"})[0].url == (
-            "HTTPS://test.atlassian.net"
-        )
+    @pytest.mark.parametrize(
+        "url,normalized",
+        [
+            ("https://test.atlassian.net/", "https://test.atlassian.net"),
+            ("HTTPS://test.atlassian.net/", "HTTPS://test.atlassian.net"),
+            (
+                "https://test.atlassian.net:8443/jira/",
+                "https://test.atlassian.net:8443/jira",
+            ),
+        ],
+        ids=["trailing-slash", "uppercase-scheme", "port-and-path"],
+    )
+    def test_accepts_and_strips_trailing_slash(self, clean_config, url, normalized):
+        assert _load({"url": url})[0].url == normalized
 
     @pytest.mark.parametrize("url", ["https://", "https:///path", "https://:443"])
     def test_requires_url_host(self, clean_config, url):
@@ -258,11 +195,6 @@ class TestConfigValidation:
             ValueError, match="must not include a query string or fragment"
         ):
             _load({"url": url})
-
-    def test_accepts_port_and_path(self, clean_config):
-        assert _load({"url": "https://test.atlassian.net:8443/jira/"})[0].url == (
-            "https://test.atlassian.net:8443/jira"
-        )
 
     @pytest.mark.parametrize(
         "field,value",

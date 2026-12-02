@@ -5,7 +5,7 @@ from dataclasses import replace
 import httpx
 import pytest
 
-from simple_jira_mcp.config import load_configs, reset_config_state
+from simple_jira_mcp.config import load_configs
 from simple_jira_mcp.jira import client as jira_client
 from simple_jira_mcp.jira.client import JiraClient, close_clients, get_client
 from simple_jira_mcp.utils.errors import is_error
@@ -65,9 +65,7 @@ def test_get_client_unknown_config(configs, config_id, message):
     assert result["error"] == {"code": "CONFIG_NOT_FOUND", "message": message}
 
 
-def test_get_client_without_configs():
-    reset_config_state()
-
+def test_get_client_without_configs(clean_config):
     result = get_client()
 
     assert is_error(result)

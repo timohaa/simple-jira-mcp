@@ -20,7 +20,10 @@ def client():
 
 @pytest.fixture
 def workflow_transitions():
-    """Return transition screen metadata, including a required custom field."""
+    """Return transition screen metadata, including a required custom field.
+
+    The sandbox has no transition screens, so this metadata is built by hand.
+    """
     return [
         {
             "id": "11",

@@ -162,6 +162,15 @@ async def test_lifespan_closes_pooled_clients(monkeypatch):
     close.assert_awaited_once()
 
 
+@pytest.fixture
+def restore_root_logging(monkeypatch):
+    """main() replaces the root handlers; put pytest's back afterwards."""
+    root = logging.getLogger()
+    monkeypatch.setattr(root, "handlers", root.handlers[:])
+    monkeypatch.setattr(root, "level", root.level)
+
+
+@pytest.mark.usefixtures("restore_root_logging")
 async def test_main_exits_without_config(monkeypatch):
     monkeypatch.delenv("JIRA_CONFIG_JSON", raising=False)
 
@@ -171,6 +180,7 @@ async def test_main_exits_without_config(monkeypatch):
     assert exc_info.value.code == 1
 
 
+@pytest.mark.usefixtures("restore_root_logging")
 async def test_main_runs_stdio_with_stderr_logging(monkeypatch, capsys):
     monkeypatch.setenv(
         "JIRA_CONFIG_JSON",
@@ -180,10 +190,6 @@ async def test_main_runs_stdio_with_stderr_logging(monkeypatch, capsys):
     )
     run_stdio = AsyncMock()
     monkeypatch.setattr(server.mcp, "run_stdio_async", run_stdio)
-    # main() replaces the root handlers; put pytest's back afterwards.
-    root = logging.getLogger()
-    monkeypatch.setattr(root, "handlers", root.handlers[:])
-    monkeypatch.setattr(root, "level", root.level)
 
     try:
         await server.main()

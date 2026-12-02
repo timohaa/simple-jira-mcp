@@ -111,13 +111,16 @@ async def test_update_issue_validation(client_method, kwargs, message):
     method.assert_not_awaited()
 
 
-async def test_update_issue_without_changes(two_configs):
+async def test_update_issue_without_changes(two_configs, replay):
+    jira = replay("update_issue")
+
     result = await edit.update_issue("ONE-123")
 
     assert result["error"] == {
         "code": "VALIDATION_ERROR",
         "message": "No fields to update",
     }
+    assert jira.requests == []
 
 
 @pytest.mark.parametrize("delete_subtasks", [False, True])
