@@ -52,6 +52,13 @@ def jira_id(value: object) -> str | None:
     return str(value) if type(value) in (str, int) else None
 
 
+def string_list(value: object) -> list[str]:
+    """Read the string entries in an optional Jira array."""
+    if not isinstance(value, list):
+        return []
+    return [item for item in value if isinstance(item, str)]
+
+
 class HttpSession:
     """One pooled, authenticated HTTP client for a Jira instance.
 
@@ -157,22 +164,27 @@ class JiraClientBase:
         code = (
             VALIDATION_ERROR if response.status_code == HTTP_BAD_REQUEST else JIRA_ERROR
         )
-        message = f"Jira API error: {response.status_code}"
+        errors, detail = JiraClientBase._error_details(response)
+        if classify_priority and code == VALIDATION_ERROR and "priority" in errors:
+            code = INVALID_PRIORITY
+        return error_response(code, detail or f"Jira API error: {response.status_code}")
+
+    @staticmethod
+    def _error_details(response: httpx.Response) -> tuple[dict[str, Any], str | None]:
+        """Read Jira's field errors and its error details as one message."""
         try:
             data = as_object(response.json())
         except ValueError:
-            return error_response(code, message)
+            return {}, None
         errors = as_object(data.get("errors"))
         messages = data.get("errorMessages")
         if errors:
-            if classify_priority and code == VALIDATION_ERROR and "priority" in errors:
-                code = INVALID_PRIORITY
-            message = ", ".join(f"{key}: {value}" for key, value in errors.items())
-        elif isinstance(messages, str) and messages:
-            message = messages
-        elif isinstance(messages, list) and messages:
-            message = str(messages[0])
-        return error_response(code, message)
+            return errors, ", ".join(f"{key}: {value}" for key, value in errors.items())
+        if isinstance(messages, str) and messages:
+            return errors, messages
+        if isinstance(messages, list) and messages:
+            return errors, str(messages[0])
+        return errors, None
 
     @staticmethod
     def _json_object(response: httpx.Response) -> dict[str, Any] | ErrorResponse:
@@ -214,6 +226,10 @@ class JiraClientBase:
         if obj and isinstance(obj, dict):
             return obj.get("key")
         return None
+
+    def _browse_url(self, key: object) -> str | None:
+        """Link to an issue in the Jira UI, or None without a usable key."""
+        return f"{self.base_url}/browse/{key}" if isinstance(key, str) and key else None
 
     def _extract_comments(self, comment_data: object) -> list[dict[str, Any]]:
         """Extract comments from issue data."""

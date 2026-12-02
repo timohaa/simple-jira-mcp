@@ -138,7 +138,8 @@ class WorkflowOperation(JiraClientBase):
         matches = [
             item
             for item in transitions
-            if item["id"]
+            if transition
+            and item["id"]
             and transition.casefold()
             in (item["name"].casefold(), (item["status"] or "").casefold())
         ]

@@ -195,3 +195,71 @@ async def test_transition_without_id_cannot_be_applied(client, replay):
     result = await client.transition_issue("ONE-1", "Finish")
     assert result["error"]["code"] == "VALIDATION_ERROR"
     assert len(jira.requests) == 1
+
+
+async def test_search_string_error_message_is_kept_whole(client, replay):
+    fault = httpx.Response(400, json={"errorMessages": "Bad JQL"})
+    replay("search_invalid_jql", {0: fault})
+    result = await client.search('project = "ONE" AND (')
+    assert result["error"] == {"code": "INVALID_JQL", "message": "Bad JQL"}
+
+
+@pytest.mark.parametrize(
+    "status,code", [(400, "VALIDATION_ERROR"), (500, "JIRA_ERROR")]
+)
+async def test_create_string_error_message_is_kept_whole(client, replay, status, code):
+    fault = httpx.Response(status, json={"errorMessages": "Not allowed"})
+    replay("create_issue", {0: fault})
+    result = await client.create_issue(
+        CreateIssueParams(project_key="ONE", summary="Recorded issue")
+    )
+    assert result["error"] == {"code": code, "message": "Not allowed"}
+
+
+@pytest.mark.parametrize("key", [None, "", 7])
+async def test_get_issue_without_usable_key_has_no_url(client, replay, key):
+    replay("get_issue", {0: httpx.Response(200, json={"key": key, "fields": {}})})
+    result = await client.get_issue("ONE-1")
+    assert result["url"] is None
+
+
+@pytest.mark.parametrize("body", [{"id": "10025", "key": None}, {"id": "10025"}])
+async def test_created_issue_without_key_is_jira_error(client, replay, body):
+    replay("create_issue", {0: httpx.Response(201, json=body)})
+    result = await client.create_issue(
+        CreateIssueParams(project_key="ONE", summary="Recorded issue")
+    )
+    assert result["error"] == {
+        "code": "JIRA_ERROR",
+        "message": "Invalid JSON response from Jira API",
+    }
+
+
+@pytest.mark.parametrize("operation", ["get_issue", "search"])
+@pytest.mark.parametrize(
+    "labels,expected", [(None, []), ("urgent", []), (["urgent", None], ["urgent"])]
+)
+async def test_malformed_labels(client, replay, operation, labels, expected):
+    issue = {"key": "ONE-1", "fields": {"labels": labels}}
+    body = {"issues": [issue]} if operation == "search" else issue
+    replay(operation, {0: httpx.Response(200, json=body)})
+    if operation == "search":
+        result = await client.search("project = ONE", fields=["labels"])
+        item = result["issues"][0]
+    else:
+        item = await client.get_issue("ONE-1")
+    assert item["labels"] == expected
+
+
+@pytest.mark.parametrize(
+    "transition",
+    [{"id": "11", "name": None, "to": {"name": "Done"}}, {"id": "11", "name": "Go"}],
+    ids=["no-name", "no-status"],
+)
+async def test_blank_transition_matches_nothing(client, replay, transition):
+    body = {"transitions": [transition]}
+    jira = replay("transition_issue", {0: httpx.Response(200, json=body)})
+    result = await client.transition_issue("ONE-1", "  ")
+    assert result["error"]["code"] == "VALIDATION_ERROR"
+    assert "was not found" in result["error"]["message"]
+    assert len(jira.requests) == 1

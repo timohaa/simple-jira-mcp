@@ -16,6 +16,7 @@ from simple_jira_mcp.jira.base import (
     JiraClientBase,
     as_object,
     object_list,
+    string_list,
 )
 from simple_jira_mcp.utils.errors import (
     AUTH_FAILED,
@@ -94,13 +95,8 @@ class SearchOperation(JiraClientBase):
         if response.status_code == HTTP_TOO_MANY_REQUESTS:
             return error_response(RATE_LIMITED, "Too many requests to Jira API")
         if response.status_code == HTTP_BAD_REQUEST:
-            try:
-                data = response.json()
-                messages = data.get("errorMessages", [])
-                msg = messages[0] if messages else "Invalid JQL query"
-            except Exception:
-                msg = "Invalid JQL query"
-            return error_response(INVALID_JQL, msg)
+            _, detail = self._error_details(response)
+            return error_response(INVALID_JQL, detail or "Invalid JQL query")
 
         if response.status_code != HTTP_OK:
             return error_response(JIRA_ERROR, f"Jira API error: {response.status_code}")
@@ -155,7 +151,7 @@ class SearchOperation(JiraClientBase):
             "priority": ("priority", self._extract_name(fields.get("priority"))),
             "resolution": ("resolution", self._extract_name(fields.get("resolution"))),
             "issuetype": ("issue_type", self._extract_name(fields.get("issuetype"))),
-            "labels": ("labels", fields.get("labels", [])),
+            "labels": ("labels", string_list(fields.get("labels"))),
             "created": ("created", fields.get("created")),
             "updated": ("updated", fields.get("updated")),
             "description": ("description", adf_to_text(fields.get("description"))),
@@ -172,8 +168,5 @@ class SearchOperation(JiraClientBase):
             if name in extractors:
                 output_key, value = extractors[name]
                 result[output_key] = value
-        key = result["key"]
-        result["url"] = (
-            f"{self.base_url}/browse/{key}" if isinstance(key, str) and key else None
-        )
+        result["url"] = self._browse_url(result["key"])
         return result

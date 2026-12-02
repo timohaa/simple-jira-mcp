@@ -14,6 +14,7 @@ from simple_jira_mcp.jira.base import (
     ISSUE_PATH,
     JiraClientBase,
     as_object,
+    string_list,
 )
 from simple_jira_mcp.utils.errors import (
     AUTH_FAILED,
@@ -97,12 +98,12 @@ class IssueOperation(JiraClientBase):
             "reporter": self._extract_display_name(fields.get("reporter")),
             "priority": self._extract_name(fields.get("priority")),
             "issue_type": self._extract_name(fields.get("issuetype")),
-            "labels": fields.get("labels", []),
+            "labels": string_list(fields.get("labels")),
             "created": fields.get("created"),
             "updated": fields.get("updated"),
             "resolved": fields.get("resolutiondate"),
             "duedate": fields.get("duedate"),
-            "url": f"{self.base_url}/browse/{key}",
+            "url": self._browse_url(key),
         }
 
         if include_comments:

@@ -140,17 +140,16 @@ class CreateOperation(JiraClientBase):
             return self._handle_bad_request(response)
 
         if response.status_code not in (HTTP_OK, HTTP_CREATED):
-            return self._handle_unexpected_status(response)
+            return self._request_error(response, classify_priority=False)
 
         data = self._json_object(response)
         if is_error(data):
             return data
-        key = data.get("key", "")
-        return {
-            "key": key,
-            "id": data.get("id"),
-            "url": f"{self.base_url}/browse/{key}",
-        }
+        key = data.get("key")
+        url = self._browse_url(key)
+        if url is None:
+            return error_response(JIRA_ERROR, "Invalid JSON response from Jira API")
+        return {"key": key, "id": data.get("id"), "url": url}
 
     def _get_status_error(self, status_code: int) -> ErrorResponse | None:
         """Return error response for known error status codes, or None."""
@@ -166,38 +165,11 @@ class CreateOperation(JiraClientBase):
 
     def _handle_bad_request(self, response: httpx.Response) -> ErrorResponse:
         """Handle 400 Bad Request response."""
-        try:
-            data = response.json()
-        except Exception:
-            return error_response(JIRA_ERROR, "Jira API error: 400")
-
-        errors = data.get("errors", {}) if isinstance(data, dict) else {}
-        messages = data.get("errorMessages", []) if isinstance(data, dict) else []
-
-        if isinstance(errors, dict):
-            if "issuetype" in errors:
-                return error_response(INVALID_ISSUE_TYPE, str(errors["issuetype"]))
-            if "priority" in errors:
-                return error_response(INVALID_PRIORITY, str(errors["priority"]))
-            if errors:
-                msg = ", ".join(f"{k}: {v}" for k, v in errors.items())
-                return error_response(VALIDATION_ERROR, msg)
-
-        if isinstance(messages, list) and messages:
-            return error_response(VALIDATION_ERROR, str(messages[0]))
-
+        errors, detail = self._error_details(response)
+        if "issuetype" in errors:
+            return error_response(INVALID_ISSUE_TYPE, str(errors["issuetype"]))
+        if "priority" in errors:
+            return error_response(INVALID_PRIORITY, str(errors["priority"]))
+        if detail:
+            return error_response(VALIDATION_ERROR, detail)
         return error_response(JIRA_ERROR, "Jira API error: 400")
-
-    def _handle_unexpected_status(self, response: httpx.Response) -> ErrorResponse:
-        """Handle unexpected HTTP status codes."""
-        try:
-            data = response.json()
-            errors = data.get("errors", {})
-            if errors:
-                msg = ", ".join(f"{k}: {v}" for k, v in errors.items())
-            else:
-                messages = data.get("errorMessages", [])
-                msg = messages[0] if messages else f"Status {response.status_code}"
-        except Exception:
-            msg = f"Jira API error: {response.status_code}"
-        return error_response(JIRA_ERROR, msg)
