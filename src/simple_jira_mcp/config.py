@@ -39,11 +39,12 @@ class _ConfigState:
 _state = _ConfigState()
 
 
-def _parse_timeout(item: dict[str, Any]) -> float:
+def _parse_timeout(item: dict[str, Any], config_id: str) -> float:
     """Read the optional per-config 'timeout' field.
 
     Args:
         item: A single raw config object from JIRA_CONFIG_JSON.
+        config_id: The validated config ID, used in error messages.
 
     Returns:
         The timeout in seconds, or DEFAULT_TIMEOUT when the field is absent.
@@ -57,15 +58,15 @@ def _parse_timeout(item: dict[str, Any]) -> float:
     value = item["timeout"]
     # bool is a subclass of int, so `true` would otherwise become 1.0.
     if isinstance(value, bool) or not isinstance(value, (int, float)):
-        msg = f"Config '{item['id']}' has invalid 'timeout': must be a number"
+        msg = f"Config '{config_id}' has invalid 'timeout': must be a number"
         raise ValueError(msg)
 
     if not -sys.float_info.max <= value <= sys.float_info.max:
-        msg = f"Config '{item['id']}' has invalid 'timeout': must be finite"
+        msg = f"Config '{config_id}' has invalid 'timeout': must be finite"
         raise ValueError(msg)
 
     if value <= 0:
-        msg = f"Config '{item['id']}' has invalid 'timeout': must be positive"
+        msg = f"Config '{config_id}' has invalid 'timeout': must be positive"
         raise ValueError(msg)
 
     return float(value)
@@ -82,7 +83,7 @@ def _parse_config(item: object) -> JiraConfig:
 
     Raises:
         ValueError: If a required field is missing or empty, or the URL is
-            not https.
+            not a bare https origin with an optional path.
     """
     if not isinstance(item, dict):
         msg = "Each config must be an object"
@@ -106,11 +107,23 @@ def _parse_config(item: object) -> JiraConfig:
         msg = f"Config '{values['id']}' has invalid 'url': must start with https://"
         raise ValueError(msg)
     try:
-        host = urlsplit(values["url"]).hostname
+        parts = urlsplit(values["url"])
+        host = parts.hostname
+        # Reading the port validates it: urlsplit parses it lazily.
+        _ = parts.port
     except ValueError:
-        host = None
+        msg = f"Config '{values['id']}' has invalid 'url': malformed host or port"
+        raise ValueError(msg) from None
     if not host or any(char.isspace() for char in host):
         msg = f"Config '{values['id']}' has invalid 'url': must include a host"
+        raise ValueError(msg)
+    # API paths are appended to the URL, so a query or fragment would
+    # swallow them.
+    if "?" in values["url"] or "#" in values["url"]:
+        msg = (
+            f"Config '{values['id']}' has invalid 'url': "
+            "must not include a query string or fragment"
+        )
         raise ValueError(msg)
 
     return JiraConfig(
@@ -118,7 +131,7 @@ def _parse_config(item: object) -> JiraConfig:
         url=values["url"].rstrip("/"),
         email=values["email"],
         token=values["token"],
-        timeout=_parse_timeout(item),
+        timeout=_parse_timeout(item, values["id"]),
     )
 
 

@@ -229,6 +229,42 @@ class TestConfigValidation:
             _load({"url": url})
 
     @pytest.mark.parametrize(
+        "url",
+        [
+            "https://test.atlassian.net:abc",
+            "https://test.atlassian.net:99999",
+            "https://[test.atlassian.net",
+        ],
+        ids=["non-numeric-port", "port-out-of-range", "unclosed-bracket"],
+    )
+    def test_rejects_malformed_host_or_port(self, clean_config, url):
+        with pytest.raises(
+            ValueError, match="Config 'test' has invalid 'url': malformed host or port"
+        ):
+            _load({"url": url})
+
+    @pytest.mark.parametrize(
+        "url",
+        [
+            "https://test.atlassian.net?x=1",
+            "https://test.atlassian.net/?",
+            "https://test.atlassian.net#frag",
+            "https://test.atlassian.net/#",
+        ],
+        ids=["query", "empty-query", "fragment", "empty-fragment"],
+    )
+    def test_rejects_query_and_fragment(self, clean_config, url):
+        with pytest.raises(
+            ValueError, match="must not include a query string or fragment"
+        ):
+            _load({"url": url})
+
+    def test_accepts_port_and_path(self, clean_config):
+        assert _load({"url": "https://test.atlassian.net:8443/jira/"})[0].url == (
+            "https://test.atlassian.net:8443/jira"
+        )
+
+    @pytest.mark.parametrize(
         "field,value",
         [("token", None), ("id", 1), ("url", True), ("email", []), ("token", {})],
     )

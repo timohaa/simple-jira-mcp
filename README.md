@@ -76,7 +76,8 @@ Set `timeout` per instance to limit each HTTP phase in seconds. It defaults
 to 30 and must be a finite positive number. Raise it for slow connections.
 See [API_REFERENCE.md](API_REFERENCE.md#timeouts) for details.
 
-Use an `https://` URL with a host to protect the API token in transit. Each
+Use an `https://` URL with a host to protect the API token in transit. A
+port and path are allowed; a query string or fragment is not. Each
 entry must have non-empty string `id`, `url`, `email`, and `token` values.
 IDs must be unique.
 The server refuses to start if any entry violates these rules.

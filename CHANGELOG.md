@@ -21,6 +21,8 @@ and the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 - `list_sprints` and `move_issues_to_sprint` reject boolean IDs
 - Startup rejects configs with non-string required fields, a URL without a
   host, or a non-finite `timeout`
+- Startup rejects a config URL with a malformed port, a query string or a
+  fragment
 
 ### Fixed
 

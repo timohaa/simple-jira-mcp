@@ -294,6 +294,8 @@ Example inputs:
   empty. Surrounding whitespace is trimmed.
 - `url` must start with `https://` and include a host. Basic auth over plain
   HTTP would expose the API token.
+  A port and path are allowed. A malformed port, a query string or a fragment
+  is rejected.
 - `id` values must be unique.
 - `timeout` is optional; see Timeouts.
 
