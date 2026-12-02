@@ -8,7 +8,7 @@ from simple_jira_mcp.utils.validation import MAX_LIMIT, MIN_LIMIT, SearchField
 
 
 def _reject_bool(value: object) -> object:
-    """Refuse a boolean where an integer ID is expected, before it becomes 0 or 1."""
+    """Refuse a boolean where an integer is expected, before it becomes 0 or 1."""
     if isinstance(value, bool):
         raise ValueError("must be an integer, not a boolean")
     return value
@@ -22,8 +22,12 @@ IssueKey = Annotated[str, Field(description="Issue key, e.g. ONE-123.")]
 
 # search_issues
 Jql = Annotated[str, Field(description="JQL query with at least one bounding clause.")]
+# The validator comes last: placed before Field, it would drop the bounds from
+# the JSON schema.
 Limit = Annotated[
-    int, Field(ge=MIN_LIMIT, le=MAX_LIMIT, description="Maximum issues to return.")
+    int,
+    Field(ge=MIN_LIMIT, le=MAX_LIMIT, description="Maximum issues to return."),
+    BeforeValidator(_reject_bool),
 ]
 NextPageToken = Annotated[
     str | None,

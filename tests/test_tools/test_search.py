@@ -28,6 +28,7 @@ class TestSearchValidation:
             ('project = ONE; text ~ "keyword"', {}),
             ("project = ONE", {"limit": 0}),
             ("project = ONE", {"limit": 101}),
+            ("project = ONE", {"limit": True}),
             ("project = ONE", {"fields": ["summary", "unknown"]}),
         ],
         ids=[
@@ -36,6 +37,7 @@ class TestSearchValidation:
             "disallowed-char",
             "limit-0",
             "limit-101",
+            "limit-boolean",
             "unknown-field",
         ],
     )

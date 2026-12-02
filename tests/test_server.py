@@ -78,6 +78,12 @@ async def test_search_schema_constraints():
             server,
             "_search_issues",
             "search_issues",
+            {"jql": "project = ONE", "limit": True},
+        ),
+        (
+            server,
+            "_search_issues",
+            "search_issues",
             {"jql": "project = ONE", "fields": ["bogus"]},
         ),
         (server, "_search_issues", "search_issues", {}),
@@ -92,6 +98,7 @@ async def test_search_schema_constraints():
     ids=[
         "search-limit-0",
         "search-limit-101",
+        "search-boolean-limit",
         "search-unknown-field",
         "search-missing-jql",
         "list-sprints-boolean-board-id",

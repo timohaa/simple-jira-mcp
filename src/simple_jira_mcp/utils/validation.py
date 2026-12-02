@@ -4,9 +4,10 @@ import re
 from collections.abc import Sequence
 from typing import Literal, get_args
 
-ISSUE_KEY_PATTERN = re.compile(r"^[A-Z][A-Z0-9]+-\d+$")
-PROJECT_KEY_PATTERN = re.compile(r"^[A-Z][A-Z0-9]+$")
-ATTACHMENT_ID_PATTERN = re.compile(r"^\d+$")
+# [0-9] and \Z, not \d and $: \d accepts any Unicode digit and $ a trailing newline.
+ISSUE_KEY_PATTERN = re.compile(r"^[A-Z][A-Z0-9]+-[0-9]+\Z")
+PROJECT_KEY_PATTERN = re.compile(r"^[A-Z][A-Z0-9]+\Z")
+ATTACHMENT_ID_PATTERN = re.compile(r"^[0-9]+\Z")
 
 SPRINT_STATES = frozenset({"active", "future", "closed"})
 
@@ -110,9 +111,9 @@ def validate_limit(limit: int) -> bool:
         limit: The limit value to validate.
 
     Returns:
-        True if valid (1-100), False otherwise.
+        True if valid (1-100 and not a boolean), False otherwise.
     """
-    return MIN_LIMIT <= limit <= MAX_LIMIT
+    return not isinstance(limit, bool) and MIN_LIMIT <= limit <= MAX_LIMIT
 
 
 def is_bounded_query(jql: str) -> bool:

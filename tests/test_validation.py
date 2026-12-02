@@ -26,6 +26,9 @@ from simple_jira_mcp.utils.validation import (
         ("", False),
         ("ONE - 123", False),
         ("1ONE-123", False),
+        ("ONE-\u0661\u0662\u0663", False),
+        ("ONE-\uff11\uff12\uff13", False),
+        ("ONE-123\n", False),
     ],
     ids=[
         "simple",
@@ -37,6 +40,9 @@ from simple_jira_mcp.utils.validation import (
         "empty",
         "spaces",
         "leading-number",
+        "arabic-indic-digits",
+        "fullwidth-digits",
+        "trailing-newline",
     ],
 )
 def test_validate_issue_key(key, valid):
@@ -53,6 +59,7 @@ def test_validate_issue_key(key, valid):
         ("", False),
         ("1ONE", False),
         ("A", False),
+        ("ONE\n", False),
     ],
     ids=[
         "simple",
@@ -62,6 +69,7 @@ def test_validate_issue_key(key, valid):
         "empty",
         "leading-number",
         "single-letter",
+        "trailing-newline",
     ],
 )
 def test_validate_project_key(key, valid):
@@ -70,8 +78,26 @@ def test_validate_project_key(key, valid):
 
 @pytest.mark.parametrize(
     "attachment_id,valid",
-    [("12345", True), ("1", True), ("abc123", False), ("", False), ("-123", False)],
-    ids=["numeric", "single-digit", "letters", "empty", "negative"],
+    [
+        ("12345", True),
+        ("1", True),
+        ("abc123", False),
+        ("", False),
+        ("-123", False),
+        ("\u0661\u0662\u0663", False),
+        ("\uff11\uff12\uff13", False),
+        ("123\n", False),
+    ],
+    ids=[
+        "numeric",
+        "single-digit",
+        "letters",
+        "empty",
+        "negative",
+        "arabic-indic-digits",
+        "fullwidth-digits",
+        "trailing-newline",
+    ],
 )
 def test_validate_attachment_id(attachment_id, valid):
     assert validate_attachment_id(attachment_id) is valid
@@ -79,8 +105,16 @@ def test_validate_attachment_id(attachment_id, valid):
 
 @pytest.mark.parametrize(
     "limit,valid",
-    [(1, True), (100, True), (50, True), (0, False), (-1, False), (101, False)],
-    ids=["min", "max", "middle", "zero", "negative", "too-large"],
+    [
+        (1, True),
+        (100, True),
+        (50, True),
+        (0, False),
+        (-1, False),
+        (101, False),
+        (True, False),
+    ],
+    ids=["min", "max", "middle", "zero", "negative", "too-large", "boolean"],
 )
 def test_validate_limit(limit, valid):
     assert validate_limit(limit) is valid
