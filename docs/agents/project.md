@@ -44,12 +44,15 @@ searches.
 ## Adding a tool
 
 - Implementation in `src/simple_jira_mcp/tools/<name>.py`. Register a
-  read-only tool with `@mcp.tool` in `server.py`; one that changes Jira or
-  local files goes in `write_tools.py` via `register_write_tools`.
+  read-only tool with `@mcp.tool` in `server.py`. A tool that changes Jira
+  or local files goes in `write_tools.py` via `register_write_tools`. Agile
+  sprint and backlog write tools go in `sprint_tools.py` via
+  `register_sprint_tools`.
 - Wrapper parameters use the `Annotated` types in `schemas.py`; the wrapper
   logs via `log_call` and returns `tool_result(...)`.
 - Add the tool to `SCHEMAS` and `CALLS` in `tests/server_cases.py`, and to
-  `READ_ONLY_TOOLS` or `DESTRUCTIVE_TOOLS` there.
+  `READ_ONLY_TOOLS` or `DESTRUCTIVE_TOOLS` there. Also add a sprint or
+  backlog write tool to `SPRINT_WRITE_TOOLS`.
 - Keep the description to one short sentence: it costs tokens on every client.
 - Document the schema and error codes in `API_REFERENCE.md`.
 

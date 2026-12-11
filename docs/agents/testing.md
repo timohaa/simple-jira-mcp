@@ -25,8 +25,10 @@ apply here.
 - Add or refresh recordings with
   `python -m tests.fixtures.record --project <KEY> [--config-id <ID>]`. It
   reads configs from `JIRA_CONFIG_JSON` and uses the first one unless you
-  pass `--config-id`. It creates and deletes its own labelled issues, so run
-  it only against a sandbox project. Ask the user before calling a live Jira.
+  pass `--config-id`. It creates and deletes its own labelled issues. It also
+  creates and deletes a temporary sprint on a Scrum or simple board. If that
+  board has no active sprint, it starts and closes the temporary one. Run it
+  only against a sandbox project. Ask the user before calling a live Jira.
 - The recorder scrubs the site, project key, issue keys and user identities.
   Board, sprint, status and priority names stay as recorded, so read every
   new file before committing it. Re-recording changes IDs and timestamps, so

@@ -7,10 +7,12 @@ for AI agents.
 
 - Search issues using JQL (Jira Query Language)
 - Retrieve issue details with comments and attachments
-- Create, update, and delete issues
+- Create, update, assign, and delete issues
+- Look up assignable users and the current authenticated user
 - List available transitions and transition issues with screen fields
 - Add comments, including comments posted with a transition
-- List sprints and move issues into a sprint
+- List boards and sprints, create/schedule/start/close sprints, and move issues
+  between sprints and the backlog
 - Download attachments
 - Connect to multiple Jira instances
 
@@ -21,8 +23,8 @@ Use this server to run Jira tools locally with your API token:
 - Connect to multiple Jira instances through `JIRA_CONFIG_JSON` and select
   one with `config_id`.
 - Download attachments to disk.
-- Search, read, create, update, delete, transition, and comment on issues
-  through twelve tools.
+- Search, read, create, update, assign, delete, transition, comment on issues,
+  and manage sprints through 21 tools.
 - Choose search response fields and read descriptions and comments as plain
   text.
 
@@ -289,20 +291,29 @@ On Windows, use full paths with backslashes:
 
 ## Available Tools
 
-| Tool                    | Description                          |
-|-------------------------|--------------------------------------|
-| `list_configs`          | List available Jira configurations   |
-| `search_issues`         | Search issues using JQL              |
-| `get_issue`             | Get detailed issue information       |
-| `create_issue`          | Create a new issue                   |
-| `update_issue`          | Change fields on an issue            |
-| `delete_issue`          | Permanently delete an issue          |
-| `get_transitions`       | List transitions and screen fields   |
-| `transition_issue`      | Transition an issue by ID or name    |
-| `add_comment`           | Add a plain-text comment             |
-| `list_sprints`          | List sprints of a project or board   |
-| `move_issues_to_sprint` | Move issues into a sprint            |
-| `download_attachment`   | Download an attachment from an issue |
+| Tool                      | Description                                  |
+|---------------------------|----------------------------------------------|
+| `list_configs`            | List available Jira configurations           |
+| `search_issues`           | Search issues using JQL                      |
+| `get_issue`               | Get detailed issue information               |
+| `create_issue`            | Create a new issue                           |
+| `update_issue`            | Change fields on an issue                    |
+| `assign_issue`            | Assign an issue by account ID or unassign it |
+| `delete_issue`            | Permanently delete an issue                  |
+| `get_current_user`        | Get the authenticated Jira user              |
+| `search_assignable_users` | Search users assignable to an issue/project  |
+| `get_transitions`         | List transitions and screen fields           |
+| `transition_issue`        | Transition an issue by ID or name            |
+| `add_comment`             | Add a plain-text comment                     |
+| `list_boards`             | List Agile boards                            |
+| `list_sprints`            | List sprints of a project or board           |
+| `create_sprint`           | Create a future sprint on a board            |
+| `update_sprint`           | Update a sprint's name, dates, or goal       |
+| `start_sprint`            | Start a future sprint                        |
+| `close_sprint`            | Close an active sprint                       |
+| `move_issues_to_sprint`   | Move issues into a sprint                    |
+| `move_issues_to_backlog`  | Move issues back to the backlog              |
+| `download_attachment`     | Download an attachment from an issue         |
 
 ## Usage Notes
 
@@ -332,6 +343,13 @@ On Windows, use full paths with backslashes:
   fields go in `fields` in Jira REST format, where a
   `null` value clears the field (`{"assignee": null}` unassigns). Status
   changes go through `transition_issue`.
+- `assign_issue`: Assigns an issue via `/assignee` using the Assign Issues
+  permission. Omit `assignee_account_id` or pass `null` to unassign. Find
+  account IDs with `search_assignable_users` or `get_current_user`.
+- `get_current_user`: Returns the authenticated user's `account_id`,
+  `display_name`, `active`, and `account_type`.
+- `search_assignable_users`: Needs `project_key` or `issue_key` (`issue_key`
+  wins), plus optional `query` and `limit` (1-100).
 - `delete_issue`: Permanently deletes the issue. Jira cannot restore it. An
   issue with
   subtasks is deleted only when `delete_subtasks` is true. The API token's
@@ -348,13 +366,26 @@ On Windows, use full paths with backslashes:
   completion date in the comment.
 - `add_comment`: Converts plain text to ADF and returns the comment ID and
   creation time.
+- `list_boards`: Lists Agile boards, optionally filtered by `project_key` and
+  `board_type` (`scrum`, `kanban`, `simple`).
 - `list_sprints`: Needs `project_key` or `board_id` (`board_id` wins). Lists
   sprints through the Jira Agile API, across all of a project's boards, filtered
   by `state` (default `active,future`; also `closed`). Returns `id`, `name`,
-  `state`, `startDate`, `endDate`, `boardId`, and `boardName`.
+  `state`, `startDate`, `endDate`, `completeDate`, `goal`, `boardId`, and
+  `boardName`.
+- `create_sprint`: Creates a future sprint on `board_id` with optional ISO 8601
+  timezone-aware `start_date`, `end_date`, and `goal`.
+- `update_sprint`: Partially updates a sprint's `name`, `start_date`,
+  `end_date`, or `goal`. Closed sprints only allow `name` and `goal`.
+- `start_sprint`: Transitions a future sprint to `active`. Both `start_date`
+  and `end_date` must already be set on the sprint or supplied here.
+- `close_sprint`: Transitions an active sprint to `closed`. Jira sets
+  `completeDate` and moves incomplete issues back to the backlog.
 - `move_issues_to_sprint`: Moves issues into the sprint `sprint_id`, sending
   at most 50 per request. Returns the sprint ID and the moved keys. Use
   `list_sprints` to find the sprint ID.
+- `move_issues_to_backlog`: Moves issues out of future or active sprints back
+  to the backlog in batches of 50.
 - `download_attachment`: `output_dir` must exist when provided. It defaults
   to the current working directory. Files are saved to
   `<output_dir>/<issue_key>/` with sanitized filenames. If the filename is

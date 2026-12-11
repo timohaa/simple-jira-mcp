@@ -17,11 +17,13 @@ tool runs. Examples include missing required arguments, wrong types,
 results set `isError` and contain the SDK's plain-text validation message.
 
 Tool annotations: `list_configs`, `search_issues`, `get_issue`,
-`get_transitions`, and `list_sprints` are marked read-only. `update_issue` and
-`delete_issue` are marked destructive and idempotent. The other five are marked
-non-destructive and non-idempotent. Repeating an idempotent call leaves
-Jira in the same state. For example, repeating `delete_issue` leaves the
-issue deleted and returns `ISSUE_NOT_FOUND`.
+`get_transitions`, `get_current_user`, `search_assignable_users`, `list_boards`,
+and `list_sprints` are marked read-only. `update_issue`, `assign_issue`,
+`delete_issue`, `update_sprint`, and `close_sprint` are marked destructive and
+idempotent. The other eight are marked non-destructive and non-idempotent.
+Repeating an idempotent call leaves Jira in the same state. For example,
+repeating `delete_issue` leaves the issue deleted and returns
+`ISSUE_NOT_FOUND`.
 
 ## Tools
 
@@ -118,6 +120,43 @@ Example inputs:
 }
 ```
 
+### assign_issue
+
+- Purpose: Assign an issue to a user or unassign it.
+- Inputs: `issue_key` (PROJECT-123), `assignee_account_id` (optional Atlassian
+  account ID; omit or pass `null` to unassign), `config_id` (optional).
+- Behavior: Uses Jira's dedicated assignee endpoint, which requires **Assign
+  Issues** permission rather than **Edit Issues** and works even when Assignee
+  is absent from the edit screen. Find account IDs with
+  `search_assignable_users` or `get_current_user`.
+- Endpoint: `PUT /rest/api/3/issue/{key}/assignee` with
+  `{"accountId": "<id>" | null}`.
+- Returns: `{"key": str, "assignee_account_id": str | null, "url": str}`.
+- Errors: `ISSUE_NOT_FOUND`, `VALIDATION_ERROR`, `AUTH_FAILED`,
+  `CONFIG_NOT_FOUND`, `RATE_LIMITED`, `JIRA_ERROR`.
+
+### get_current_user
+
+- Purpose: Return the authenticated Jira user's account ID and display name.
+- Inputs: `config_id` (optional).
+- Endpoint: `GET /rest/api/3/myself`.
+- Returns: `{"account_id": str | null, "display_name": str | null,
+  "active": bool | null, "account_type": str | null}`.
+- Errors: `AUTH_FAILED`, `CONFIG_NOT_FOUND`, `RATE_LIMITED`, `JIRA_ERROR`.
+
+### search_assignable_users
+
+- Purpose: Find users who can be assigned to an issue or project.
+- Inputs: `project_key` (PROJECT), `issue_key` (PROJECT-123), `query` (optional
+  display name or email prefix filter), `limit` 1-100 (default 50), `config_id`
+  (optional). At least one of `project_key` and `issue_key` is required.
+  `issue_key` takes precedence over `project_key`.
+- Endpoint: `GET /rest/api/3/user/assignable/search`.
+- Returns: `{"users": [{"account_id": str | null, "display_name": str | null,
+  "active": bool | null, "account_type": str | null}, ...]}`.
+- Errors: `VALIDATION_ERROR`, `ISSUE_NOT_FOUND`, `PROJECT_NOT_FOUND`,
+  `AUTH_FAILED`, `CONFIG_NOT_FOUND`, `RATE_LIMITED`, `JIRA_ERROR`.
+
 ### delete_issue
 
 - Purpose: Permanently delete an issue. Jira cannot restore a deleted issue.
@@ -201,10 +240,23 @@ Example inputs:
 - Errors: `ISSUE_NOT_FOUND`, `VALIDATION_ERROR`, `AUTH_FAILED`,
   `CONFIG_NOT_FOUND`, `RATE_LIMITED`, `JIRA_ERROR`.
 
+### list_boards
+
+- Purpose: List Agile boards so you can discover board IDs for `list_sprints`
+  and `create_sprint`. Uses the Jira Agile API (`/rest/agile/1.0`).
+- Inputs: `project_key` (optional PROJECT filter), `board_type` (optional enum:
+  `scrum`, `kanban`, `simple`), `config_id` (optional).
+- Endpoint: `GET /rest/agile/1.0/board` paginated via `startAt`/`maxResults`/
+  `isLast`.
+- Returns: `{"boards": [{"id": int, "name": str | null, "type": str | null,
+  "project_key": str | null}, ...]}`.
+- Errors: `VALIDATION_ERROR`, `BOARD_NOT_FOUND`, `AUTH_FAILED`,
+  `CONFIG_NOT_FOUND`, `RATE_LIMITED`, `JIRA_ERROR`.
+
 ### list_sprints
 
-- Purpose: List sprints so issues can be moved into one. Uses the Jira Agile
-  API (`/rest/agile/1.0`).
+- Purpose: List sprints so issues can be moved into one or sprints can be
+  updated, started, or closed. Uses the Jira Agile API (`/rest/agile/1.0`).
 - Inputs: `project_key` (PROJECT), `board_id` (positive integer), `state`
   (comma-separated `active`, `future`, `closed`; default `active,future`),
   `config_id` (optional). At least one of `project_key` and `board_id` is
@@ -216,10 +268,69 @@ Example inputs:
   through `project_key`. With an explicit `board_id`, Jira's rejection is
   returned as `VALIDATION_ERROR`.
 - Returns: `{"sprints": [{"id": int, "name": str, "state": str,
-  "startDate": str | null, "endDate": str | null, "boardId": int,
-  "boardName": str | null}, ...]}`. `boardName` is null when `board_id` was
-  given.
+  "startDate": str | null, "endDate": str | null, "completeDate": str | null,
+  "goal": str | null, "boardId": int, "boardName": str | null}, ...]}`.
+  `boardName` is null when `board_id` was given.
 - Errors: `VALIDATION_ERROR`, `BOARD_NOT_FOUND`, `AUTH_FAILED`,
+  `CONFIG_NOT_FOUND`, `RATE_LIMITED`, `JIRA_ERROR`.
+
+### create_sprint
+
+- Purpose: Create a future sprint on a Scrum or simple board.
+- Inputs: `board_id` (required positive integer from `list_boards`), `name`
+  (required non-empty string), `start_date` (optional ISO 8601 datetime with
+  timezone), `end_date` (optional ISO 8601 datetime with timezone), `goal`
+  (optional string), `config_id` (optional).
+- Endpoint: `POST /rest/agile/1.0/sprint`.
+- Returns: `{"id": int, "name": str, "state": str, "startDate": str | null,
+  "endDate": str | null, "completeDate": str | null, "goal": str | null,
+  "boardId": int | null}`.
+- Errors: `VALIDATION_ERROR` (including boards that do not support sprints),
+  `BOARD_NOT_FOUND`, `AUTH_FAILED`, `CONFIG_NOT_FOUND`, `RATE_LIMITED`,
+  `JIRA_ERROR`.
+
+### update_sprint
+
+- Purpose: Schedule or edit a sprint's name, dates, and/or goal without
+  changing its state.
+- Inputs: `sprint_id` (required positive integer), `name` (optional non-empty
+  string), `start_date` (optional ISO 8601 datetime with timezone), `end_date`
+  (optional ISO 8601 datetime with timezone), `goal` (optional string; `""`
+  clears it), `config_id` (optional). At least one of `name`, `start_date`,
+  `end_date`, or `goal` is required.
+- Behavior: Uses partial update so omitted parameters stay unchanged. Closed
+  sprints only allow `name` and `goal` changes.
+- Endpoint: `POST /rest/agile/1.0/sprint/{sprintId}`.
+- Returns: Same sprint object shape as `create_sprint`.
+- Errors: `VALIDATION_ERROR`, `SPRINT_NOT_FOUND`, `AUTH_FAILED`,
+  `CONFIG_NOT_FOUND`, `RATE_LIMITED`, `JIRA_ERROR`.
+
+### start_sprint
+
+- Purpose: Start a future sprint by transitioning its state to `active`.
+- Inputs: `sprint_id` (required positive integer), `start_date` (optional ISO
+  8601 datetime with timezone), `end_date` (optional ISO 8601 datetime with
+  timezone), `goal` (optional string), `config_id` (optional).
+- Behavior: Jira requires both `startDate` and `endDate` to start a sprint. Set
+  them beforehand with `create_sprint` / `update_sprint` or pass them here.
+- Endpoint: `POST /rest/agile/1.0/sprint/{sprintId}` with `state: "active"`.
+- Returns: Same sprint object shape as `create_sprint`.
+- Errors: `VALIDATION_ERROR` (including missing dates or a sprint not in
+  `future` state), `SPRINT_NOT_FOUND`, `AUTH_FAILED`, `CONFIG_NOT_FOUND`,
+  `RATE_LIMITED`, `JIRA_ERROR`.
+
+### close_sprint
+
+- Purpose: Close an active sprint.
+- Inputs: `sprint_id` (required positive integer), `config_id` (optional).
+- Behavior: Sets `state` to `closed`. Jira populates `completeDate`
+  automatically and moves incomplete issues back to the backlog. Closed sprints
+  cannot be reopened. Move incomplete issues to the next sprint with
+  `move_issues_to_sprint` if you do not want them left in the backlog.
+- Endpoint: `POST /rest/agile/1.0/sprint/{sprintId}` with `{"state": "closed"}`.
+- Returns: Same sprint object shape as `create_sprint`.
+- Errors: `VALIDATION_ERROR` (including sprints not in `active` state or
+  incomplete subtasks blocking completion), `SPRINT_NOT_FOUND`, `AUTH_FAILED`,
   `CONFIG_NOT_FOUND`, `RATE_LIMITED`, `JIRA_ERROR`.
 
 ### move_issues_to_sprint
@@ -243,6 +354,18 @@ Example inputs:
 ```json
 {"sprint_id": 42, "issue_keys": ["ONE-1", "ONE-2"]}
 ```
+
+### move_issues_to_backlog
+
+- Purpose: Move issues out of future or active sprints back to the backlog.
+- Inputs: `issue_keys` (non-empty list of PROJECT-123 keys), `config_id`
+  (optional). Keys are trimmed, upper-cased, and de-duplicated.
+- Endpoint: `POST /rest/agile/1.0/backlog/issue` with `{"issues": [...]}` in
+  batches of 50.
+- Returns: `{"moved": [str, ...]}`.
+- Errors: `VALIDATION_ERROR`, `ISSUE_NOT_FOUND`, `AUTH_FAILED`,
+  `CONFIG_NOT_FOUND`, `RATE_LIMITED`, `JIRA_ERROR`. If a later batch fails,
+  earlier batches stay moved and the error message lists their keys.
 
 ### download_attachment
 
@@ -312,10 +435,8 @@ Example inputs:
 - The read timeout limits the wait for each chunk of the response body.
   An attachment download can continue while chunks arrive within that limit,
   regardless of its total duration.
-- Timeouts return `JIRA_ERROR` from `search_issues`, `get_issue`,
-  `create_issue`, `update_issue`, `delete_issue`, `get_transitions`,
-  `transition_issue`, `add_comment`, `list_sprints`, and
-  `move_issues_to_sprint`.
+- Timeouts return `JIRA_ERROR` from all Jira API tools except
+  `download_attachment` during file transfer.
 - `download_attachment` returns `JIRA_ERROR` if its initial metadata fetch
   times out. A timeout during the file transfer returns `DOWNLOAD_FAILED`.
 - Timeout messages come from the underlying httpx exception. They use the
@@ -336,10 +457,23 @@ Example inputs:
   `project_key`: `^[A-Z][A-Z0-9]+$`. Both are trimmed and upper-cased first.
 - `attachment_id` must be numeric.
 - `list_sprints` needs `project_key` or `board_id`. `sprint_id` and `board_id`
-  must be positive. `state` accepts only `active`, `future`, and `closed`,
-  case-insensitive.
-- `move_issues_to_sprint` needs at least one key in `issue_keys`. Every key
-  must match the `issue_key` pattern, or the call returns `VALIDATION_ERROR`.
+  must be positive integers (booleans are rejected). `state` accepts only
+  `active`, `future`, and `closed`, case-insensitive.
+- `list_boards` accepts optional `project_key` and `board_type` (`scrum`,
+  `kanban`, `simple`).
+- `create_sprint`, `update_sprint`, and `start_sprint` validate `start_date`
+  and `end_date` as ISO 8601 datetimes with a timezone offset (date-only and
+  naive timestamps are rejected) and normalize them to millisecond precision.
+  When both are supplied, `end_date` must be after `start_date`.
+- `update_sprint` requires at least one of `name`, `start_date`, `end_date`, or
+  `goal`, and rejects a blank `name`.
+- `move_issues_to_sprint` and `move_issues_to_backlog` need at least one key in
+  `issue_keys`. Every key must match the `issue_key` pattern, or the call
+  returns `VALIDATION_ERROR`.
+- `search_assignable_users` needs `project_key` or `issue_key` (`issue_key`
+  wins), accepts `limit` 1-100, and rejects a blank `query`.
+- `assign_issue` rejects a blank `assignee_account_id`; omit it or pass `null`
+  to unassign.
 - `transition` and comment `body` must not be empty or whitespace-only.
   Optional transition `comment` and `resolution` must also be non-empty when
   supplied.

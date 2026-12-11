@@ -9,6 +9,24 @@ and the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+### Added
+
+- `get_current_user` returns the authenticated Jira user's account ID and
+  display name
+- `search_assignable_users` searches users who can be assigned to an issue or
+  project
+- `assign_issue` assigns or unassigns an issue through
+  `/rest/api/3/issue/{key}/assignee`
+- `list_boards` lists Agile boards with optional project and type filters
+- `create_sprint`, `update_sprint`, `start_sprint`, and `close_sprint` manage
+  the Agile sprint lifecycle
+- `move_issues_to_backlog` moves issues out of sprints back to the backlog in
+  batches of 50
+
+### Changed
+
+- `list_sprints` now includes `completeDate` and `goal` for each sprint
+
 ## [0.10.0] - 2026-12-02
 
 ### Changed
