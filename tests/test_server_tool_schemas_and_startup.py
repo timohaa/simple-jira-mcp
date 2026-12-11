@@ -7,9 +7,15 @@ from unittest.mock import AsyncMock
 import pytest
 from mcp.server.mcpserver.exceptions import ToolError
 
-from simple_jira_mcp import app, server, write_tools
+from simple_jira_mcp import app, server, sprint_tools, write_tools
 from simple_jira_mcp.config import reset_config_state
-from tests.server_cases import CALLS, DESTRUCTIVE_TOOLS, READ_ONLY_TOOLS, SCHEMAS
+from tests.server_cases import (
+    CALLS,
+    DESTRUCTIVE_TOOLS,
+    READ_ONLY_TOOLS,
+    SCHEMAS,
+    SPRINT_WRITE_TOOLS,
+)
 
 
 async def test_tool_schemas():
@@ -89,7 +95,49 @@ async def test_search_schema_constraints():
         (server, "_search_issues", "search_issues", {}),
         (server, "_list_sprints", "list_sprints", {"board_id": True}),
         (
-            write_tools,
+            server,
+            "_search_assignable_users",
+            "search_assignable_users",
+            {"project_key": "ONE", "limit": 0},
+        ),
+        (
+            server,
+            "_search_assignable_users",
+            "search_assignable_users",
+            {"project_key": "ONE", "limit": True},
+        ),
+        (
+            server,
+            "_list_boards",
+            "list_boards",
+            {"board_type": "bogus"},
+        ),
+        (
+            sprint_tools,
+            "_create_sprint",
+            "create_sprint",
+            {"board_id": True, "name": "Sprint 1"},
+        ),
+        (
+            sprint_tools,
+            "_update_sprint",
+            "update_sprint",
+            {"sprint_id": True, "name": "Sprint 1"},
+        ),
+        (
+            sprint_tools,
+            "_start_sprint",
+            "start_sprint",
+            {"sprint_id": True},
+        ),
+        (
+            sprint_tools,
+            "_close_sprint",
+            "close_sprint",
+            {"sprint_id": True},
+        ),
+        (
+            sprint_tools,
             "_move_issues_to_sprint",
             "move_issues_to_sprint",
             {"sprint_id": True, "issue_keys": ["ONE-1"]},
@@ -102,6 +150,13 @@ async def test_search_schema_constraints():
         "search-unknown-field",
         "search-missing-jql",
         "list-sprints-boolean-board-id",
+        "users-limit-0",
+        "users-boolean-limit",
+        "boards-invalid-type",
+        "create-sprint-boolean-board-id",
+        "update-sprint-boolean-sprint-id",
+        "start-sprint-boolean-sprint-id",
+        "close-sprint-boolean-sprint-id",
         "move-boolean-sprint-id",
     ],
 )
@@ -140,7 +195,12 @@ async def test_mcp_calls(
         else {"status": "Done"}
     )
     method = AsyncMock(return_value=response)
-    module = server if tool_name in READ_ONLY_TOOLS else write_tools
+    if tool_name in READ_ONLY_TOOLS:
+        module = server
+    elif tool_name in SPRINT_WRITE_TOOLS:
+        module = sprint_tools
+    else:
+        module = write_tools
     monkeypatch.setattr(module, f"_{tool_name}", method)
 
     result = await server.mcp.call_tool(tool_name, arguments)

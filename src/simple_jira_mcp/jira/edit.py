@@ -74,6 +74,24 @@ class EditOperation(JiraClientBase):
         allowed = object_list(priority_field.get("allowedValues"))
         return self._priority_error(message, allowed)
 
+    async def assign_issue(
+        self, issue_key: str, account_id: str | None
+    ) -> dict[str, Any] | ErrorResponse:
+        """Assign an issue to an account ID, or unassign when account_id is None."""
+        result = await self._request(
+            "PUT",
+            f"{self.base_url}{ISSUE_PATH}/{issue_key}/assignee",
+            payload={"accountId": account_id},
+            success_status=HTTP_NO_CONTENT,
+        )
+        if is_error(result):
+            return result
+        return {
+            "key": issue_key,
+            "assignee_account_id": account_id,
+            "url": f"{self.base_url}/browse/{issue_key}",
+        }
+
     async def delete_issue(
         self, issue_key: str, *, delete_subtasks: bool = False
     ) -> dict[str, Any] | ErrorResponse:

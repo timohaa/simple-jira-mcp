@@ -18,8 +18,10 @@ INSTRUCTIONS = (
     "Use these tools to work with Jira Cloud. Every tool except list_configs "
     "accepts an optional config_id. Omit it to use the default instance. "
     "Call list_configs to see the available instances. search_issues needs a "
-    "bounded JQL query. Call get_transitions "
-    "before transition_issue to learn the valid transitions and screen fields."
+    "bounded JQL query. Call get_transitions before transition_issue to learn "
+    "the valid transitions and screen fields. Use search_assignable_users or "
+    "get_current_user to find account IDs for assign_issue, and list_boards "
+    "or list_sprints to find board and sprint IDs."
 )
 
 READ_ONLY = ToolAnnotations(read_only_hint=True, open_world_hint=True)

@@ -50,6 +50,26 @@ async def update_issue(
     return await client.update_issue(issue_key, params)
 
 
+async def assign_issue(
+    issue_key: str,
+    assignee_account_id: str | None = None,
+    config_id: str | None = None,
+) -> ToolResult:
+    """Assign an issue to an account ID, or unassign when omitted or null."""
+    issue_key = issue_key.strip().upper()
+    client = client_for_issue(issue_key, config_id)
+    if is_error(client):
+        return client
+    if assignee_account_id is not None:
+        assignee_account_id = assignee_account_id.strip()
+        if not assignee_account_id:
+            return error_response(
+                VALIDATION_ERROR,
+                "Assignee account ID must not be empty. Omit or pass null to unassign",
+            )
+    return await client.assign_issue(issue_key, assignee_account_id)
+
+
 async def delete_issue(
     issue_key: str, delete_subtasks: bool = False, config_id: str | None = None
 ) -> ToolResult:

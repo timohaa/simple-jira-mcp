@@ -1,10 +1,13 @@
 """Tests for validation utilities."""
 
+from datetime import UTC, datetime
+
 import pytest
 
 from simple_jira_mcp.utils.validation import (
     has_disallowed_jql_chars,
     is_bounded_query,
+    parse_iso_datetime,
     sanitize_filename,
     validate_attachment_id,
     validate_issue_key,
@@ -234,3 +237,42 @@ def test_validate_search_fields(fields, result):
 )
 def test_sanitize_filename(filename, sanitized):
     assert sanitize_filename(filename) == sanitized
+
+
+@pytest.mark.parametrize(
+    "raw,expected",
+    [
+        (
+            "2026-06-01T09:00:00Z",
+            (datetime(2026, 6, 1, 9, tzinfo=UTC), "2026-06-01T09:00:00.000Z"),
+        ),
+        (
+            " 2026-06-01T09:00:00.123+03:00 ",
+            (
+                datetime(2026, 6, 1, 6, 0, 0, 123000, tzinfo=UTC),
+                "2026-06-01T09:00:00.123+03:00",
+            ),
+        ),
+        (
+            "2026-06-01T09:00:00+00:00",
+            (datetime(2026, 6, 1, 9, tzinfo=UTC), "2026-06-01T09:00:00.000Z"),
+        ),
+        ("2026-06-01", None),
+        ("2026-06-01T09:00:00", None),
+        ("", None),
+        ("   ", None),
+        ("not-a-date", None),
+    ],
+    ids=[
+        "utc-z",
+        "offset-ms",
+        "utc-offset-normalized",
+        "date-only-rejected",
+        "naive-rejected",
+        "empty",
+        "whitespace",
+        "invalid",
+    ],
+)
+def test_parse_iso_datetime(raw, expected):
+    assert parse_iso_datetime(raw) == expected

@@ -30,8 +30,10 @@ from simple_jira_mcp.config import get_config, load_configs
 from simple_jira_mcp.jira import base
 from simple_jira_mcp.jira.client import (
     CreateIssueParams,
+    CreateSprintParams,
     JiraClient,
     UpdateIssueParams,
+    UpdateSprintParams,
 )
 from simple_jira_mcp.utils.errors import is_error
 from tests.fixtures.scrub import Scrubber
@@ -187,6 +189,116 @@ async def record_issue_scenarios(session, keys):
         await client.transition_issue(key, "No such transition")
 
 
+async def record_user_scenarios(session, keys):
+    client, project = session.client, session.project
+    key = keys[0]
+    async with session.scenario("get_current_user"):
+        me = await client.get_current_user()
+    async with session.scenario("search_assignable_users_by_project"):
+        await client.search_assignable_users(
+            project_key=project, issue_key=None, query=None, max_results=50
+        )
+    async with session.scenario("search_assignable_users_by_issue"):
+        await client.search_assignable_users(
+            project_key=None, issue_key=key, query=None, max_results=50
+        )
+    account_id = None if is_error(me) else me.get("account_id")
+    if account_id:
+        async with session.scenario("assign_issue"):
+            await client.assign_issue(key, account_id)
+        async with session.scenario("unassign_issue"):
+            await client.assign_issue(key, None)
+        async with session.scenario("assign_issue_not_found"):
+            await client.assign_issue(f"{project}-99999999", account_id)
+    else:
+        logger.warning("no current user account_id: assign scenarios not recorded")
+
+
+async def record_agile_scenarios(session, keys):
+    client, project = session.client, session.project
+    key = keys[0]
+    async with session.scenario("list_boards"):
+        boards = await client.list_boards(project_key=project, board_type=None)
+    async with session.scenario("list_sprints"):
+        sprints = await client.list_sprints(
+            project_key=project, board_id=None, states=["active", "future"]
+        )
+    async with session.scenario("move_issues_sprint_not_found"):
+        await client.move_issues_to_sprint(99999999, [key])
+    async with session.scenario("create_sprint_board_not_found"):
+        await client.create_sprint(
+            CreateSprintParams(board_id=99999999, name="Missing board")
+        )
+    async with session.scenario("update_sprint_not_found"):
+        await client.update_sprint(99999999, UpdateSprintParams(name="Missing"))
+
+    board_list = [] if is_error(boards) else boards.get("boards", [])
+    sprint_board = next(
+        (b for b in board_list if b.get("type") in ("scrum", "simple")), None
+    )
+    if sprint_board is None:
+        logger.warning("no sprint-capable board: sprint lifecycle not recorded")
+        return
+
+    created_sprint_id = None
+    try:
+        async with session.scenario("create_sprint"):
+            created = await client.create_sprint(
+                CreateSprintParams(
+                    board_id=sprint_board["id"],
+                    name="MCP Fixture Sprint",
+                    goal="Initial fixture goal",
+                )
+            )
+        if is_error(created):
+            logger.warning("create_sprint failed: %s", created["error"])
+            return
+        created_sprint_id = created["id"]
+
+        async with session.scenario("update_sprint"):
+            await client.update_sprint(
+                created_sprint_id,
+                UpdateSprintParams(
+                    name="MCP Fixture Sprint Updated",
+                    start_date="2026-12-01T09:00:00.000Z",
+                    end_date="2026-12-15T17:00:00.000Z",
+                    goal="Updated fixture goal",
+                ),
+            )
+        async with session.scenario("move_issues_to_sprint"):
+            await client.move_issues_to_sprint(created_sprint_id, [key])
+        async with session.scenario("move_issues_to_backlog"):
+            await client.move_issues_to_backlog([key])
+
+        existing_sprints = [] if is_error(sprints) else sprints.get("sprints", [])
+        has_active = any(
+            s.get("boardId") == sprint_board["id"] and s.get("state") == "active"
+            for s in existing_sprints
+        )
+        if not has_active:
+            async with session.scenario("start_sprint"):
+                started = await client.start_sprint(created_sprint_id)
+            if not is_error(started):
+                async with session.scenario("close_sprint"):
+                    await client.close_sprint(created_sprint_id)
+        else:
+            logger.warning(
+                "board %s already has an active sprint: start/close not recorded",
+                sprint_board["id"],
+            )
+    finally:
+        if created_sprint_id is not None:
+            response = await client._session.client.delete(
+                f"{session.config.url}/rest/agile/1.0/sprint/{created_sprint_id}"
+            )
+            if response.status_code not in (200, 204, 404):
+                logger.error(
+                    "could not delete temporary sprint %s: %s",
+                    created_sprint_id,
+                    response.status_code,
+                )
+
+
 async def record_read_scenarios(session, keys):
     client, project = session.client, session.project
     key = keys[0]
@@ -203,17 +315,8 @@ async def record_read_scenarios(session, keys):
         async with session.scenario("download_attachment_not_found"):
             await client.download_attachment("99999999", Path(tmpdir), key, "notes.txt")
 
-    async with session.scenario("list_sprints"):
-        sprints = await client.list_sprints(
-            project_key=project, board_id=None, states=["active", "future"]
-        )
-    if not is_error(sprints) and sprints["sprints"]:
-        async with session.scenario("move_issues_to_sprint"):
-            await client.move_issues_to_sprint(sprints["sprints"][0]["id"], [key])
-    else:
-        logger.warning("no active or future sprint: move_issues_to_sprint not recorded")
-    async with session.scenario("move_issues_sprint_not_found"):
-        await client.move_issues_to_sprint(99999999, [key])
+    await record_user_scenarios(session, keys)
+    await record_agile_scenarios(session, keys)
 
     async with session.scenario("auth_failed"):
         bad = JiraClient(replace(session.config, token="invalid-token"))

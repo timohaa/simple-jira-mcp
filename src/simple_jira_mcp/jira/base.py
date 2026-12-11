@@ -16,6 +16,7 @@ from simple_jira_mcp.utils.errors import (
     VALIDATION_ERROR,
     ErrorResponse,
     error_response,
+    is_error,
 )
 
 logger = logging.getLogger(__name__)
@@ -33,6 +34,8 @@ AGILE_BASE = "/rest/agile/1.0"
 SEARCH_PATH = f"{API_BASE}/search/jql"
 ISSUE_PATH = f"{API_BASE}/issue"
 ATTACHMENT_PATH = f"{API_BASE}/attachment/content"
+USER_PATH = f"{API_BASE}/user"
+MYSELF_PATH = f"{API_BASE}/myself"
 
 
 def as_object(value: object) -> dict[str, Any]:
@@ -66,11 +69,7 @@ class HttpSession:
     """
 
     def __init__(self, config: JiraConfig) -> None:
-        """Initialize the session.
-
-        Args:
-            config: Jira configuration with credentials and timeout.
-        """
+        """Initialize the session with credentials and timeout."""
         self._config = config
         self._client: httpx.AsyncClient | None = None
 
@@ -95,13 +94,7 @@ class JiraClientBase:
     """Base class for Jira API operations with shared utilities."""
 
     def __init__(self, config: JiraConfig, session: HttpSession | None = None) -> None:
-        """Initialize the Jira client base.
-
-        Args:
-            config: Jira configuration with URL and credentials.
-            session: HTTP session to share with other operations. A private
-                one is created when omitted.
-        """
+        """Initialize the base client, sharing session when supplied."""
         self.config = config
         self.base_url = config.url
         self._session = session or HttpSession(config)
@@ -111,7 +104,7 @@ class JiraClientBase:
         """The session's HTTP client."""
         return self._session.client
 
-    async def _request(
+    async def _send(
         self,
         method: str,
         url: str,
@@ -121,18 +114,8 @@ class JiraClientBase:
         success_status: int = HTTP_OK,
         classify_priority: bool = False,
         not_found: tuple[str, str] = (ISSUE_NOT_FOUND, "Issue not found"),
-    ) -> dict[str, Any] | ErrorResponse:
-        """Send a request and map the response to a result or error.
-
-        Args:
-            method: HTTP method.
-            url: Absolute request URL.
-            params: Query parameters.
-            payload: JSON body.
-            success_status: Status code that signals success.
-            classify_priority: Identify a named priority rejected by Jira.
-            not_found: Error code and message returned for a 404 response.
-        """
+    ) -> httpx.Response | ErrorResponse:
+        """Send a request and return the response on success or a mapped error."""
         try:
             response = await self._http.request(
                 method, url, params=params, json=payload
@@ -150,11 +133,49 @@ class JiraClientBase:
             code, message = status_errors[response.status_code]
             return error_response(code, message)
         if response.status_code == success_status:
-            if success_status == HTTP_NO_CONTENT:
-                return {}
-            return self._json_object(response)
-
+            return response
         return self._request_error(response, classify_priority)
+
+    async def _request(
+        self,
+        method: str,
+        url: str,
+        *,
+        params: dict[str, str] | None = None,
+        payload: dict[str, Any] | None = None,
+        success_status: int = HTTP_OK,
+        classify_priority: bool = False,
+        not_found: tuple[str, str] = (ISSUE_NOT_FOUND, "Issue not found"),
+    ) -> dict[str, Any] | ErrorResponse:
+        """Send a request expecting an empty body or a JSON object."""
+        response = await self._send(
+            method,
+            url,
+            params=params,
+            payload=payload,
+            success_status=success_status,
+            classify_priority=classify_priority,
+            not_found=not_found,
+        )
+        if is_error(response):
+            return response
+        if success_status == HTTP_NO_CONTENT:
+            return {}
+        return self._json_object(response)
+
+    async def _request_list(
+        self,
+        method: str,
+        url: str,
+        *,
+        params: dict[str, str] | None = None,
+        not_found: tuple[str, str] = (ISSUE_NOT_FOUND, "Issue not found"),
+    ) -> list[dict[str, Any]] | ErrorResponse:
+        """Send a request expecting a JSON array of objects."""
+        response = await self._send(method, url, params=params, not_found=not_found)
+        if is_error(response):
+            return response
+        return self._json_list(response)
 
     @staticmethod
     def _request_error(
@@ -187,13 +208,28 @@ class JiraClientBase:
         return errors, None
 
     @staticmethod
-    def _json_object(response: httpx.Response) -> dict[str, Any] | ErrorResponse:
-        """Decode a success response body, which must be a JSON object."""
+    def _decode_json(response: httpx.Response) -> object:
+        """Decode a JSON response body, returning None when invalid."""
         try:
-            data = response.json()
+            return response.json()
         except ValueError:
-            data = None
+            return None
+
+    @classmethod
+    def _json_object(cls, response: httpx.Response) -> dict[str, Any] | ErrorResponse:
+        """Decode a success response body, which must be a JSON object."""
+        data = cls._decode_json(response)
         if isinstance(data, dict):
+            return data
+        return error_response(JIRA_ERROR, "Invalid JSON response from Jira API")
+
+    @classmethod
+    def _json_list(
+        cls, response: httpx.Response
+    ) -> list[dict[str, Any]] | ErrorResponse:
+        """Decode a success response body, which must be a JSON array of objects."""
+        data = cls._decode_json(response)
+        if isinstance(data, list) and all(isinstance(item, dict) for item in data):
             return data
         return error_response(JIRA_ERROR, "Invalid JSON response from Jira API")
 

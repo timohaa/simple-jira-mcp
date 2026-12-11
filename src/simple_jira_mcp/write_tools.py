@@ -7,9 +7,9 @@ from simple_jira_mcp import schemas
 from simple_jira_mcp.app import DESTRUCTIVE, WRITE, log_call, tool_result
 from simple_jira_mcp.tools.attachment import download_attachment as _download_attachment
 from simple_jira_mcp.tools.create import create_issue as _create_issue
+from simple_jira_mcp.tools.edit import assign_issue as _assign_issue
 from simple_jira_mcp.tools.edit import delete_issue as _delete_issue
 from simple_jira_mcp.tools.edit import update_issue as _update_issue
-from simple_jira_mcp.tools.sprint import move_issues_to_sprint as _move_issues_to_sprint
 from simple_jira_mcp.tools.workflow import add_comment as _add_comment
 from simple_jira_mcp.tools.workflow import transition_issue as _transition_issue
 
@@ -61,6 +61,22 @@ async def update_issue(
             labels=labels,
             assignee_account_id=assignee_account_id,
             fields=fields,
+            config_id=config_id,
+        )
+    )
+
+
+async def assign_issue(
+    issue_key: schemas.IssueKey,
+    assignee_account_id: schemas.AssignAccountId = None,
+    config_id: schemas.ConfigId = None,
+) -> CallToolResult:
+    """Assign an issue to a user or unassign it."""
+    log_call("assign_issue", issue_key=issue_key, config_id=config_id)
+    return tool_result(
+        await _assign_issue(
+            issue_key,
+            assignee_account_id=assignee_account_id,
             config_id=config_id,
         )
     )
@@ -135,20 +151,8 @@ async def download_attachment(
     )
 
 
-async def move_issues_to_sprint(
-    sprint_id: schemas.SprintId,
-    issue_keys: schemas.IssueKeys,
-    config_id: schemas.ConfigId = None,
-) -> CallToolResult:
-    """Move issues into a sprint."""
-    log_call("move_issues_to_sprint", config_id=config_id)
-    return tool_result(
-        await _move_issues_to_sprint(sprint_id, issue_keys, config_id=config_id)
-    )
-
-
 def register_write_tools(server: MCPServer[None]) -> None:
-    """Register the tools that change Jira or local files on the server."""
+    """Register the tools that change Jira issues or local files on the server."""
     server.add_tool(
         create_issue,
         title="Create Jira issue",
@@ -163,6 +167,16 @@ def register_write_tools(server: MCPServer[None]) -> None:
             "replace the current set. Pass other Jira fields through fields. "
             'Use a null value to clear a field, e.g. {"assignee": null}. '
             "Returns the updated field IDs. To change status, use transition_issue."
+        ),
+        annotations=DESTRUCTIVE,
+    )
+    server.add_tool(
+        assign_issue,
+        title="Assign Jira issue",
+        description=(
+            "Assign a Jira issue by account_id, or omit/pass null to unassign. "
+            "Uses the Assign Issues permission. Find IDs with "
+            "search_assignable_users or get_current_user."
         ),
         annotations=DESTRUCTIVE,
     )
@@ -199,14 +213,5 @@ def register_write_tools(server: MCPServer[None]) -> None:
         download_attachment,
         title="Download Jira attachment",
         description="Download an attachment from a Jira issue to a local file.",
-        annotations=WRITE,
-    )
-    server.add_tool(
-        move_issues_to_sprint,
-        title="Move Jira issues to sprint",
-        description=(
-            "Move issues into a sprint (Agile API), in batches of 50. Get the sprint "
-            "ID from list_sprints. Returns the sprint ID and the moved issue keys."
-        ),
         annotations=WRITE,
     )

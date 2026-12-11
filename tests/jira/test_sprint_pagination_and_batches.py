@@ -41,6 +41,8 @@ async def test_list_sprints_by_board(client, patch_async_client):
                 "state": "active",
                 "startDate": "2026-10-01T08:00:00.000Z",
                 "endDate": "2026-10-15T08:00:00.000Z",
+                "completeDate": None,
+                "goal": None,
                 "boardId": 3,
                 "boardName": None,
             }
@@ -196,7 +198,7 @@ async def test_list_sprints_connection_error(client, patch_async_client):
     patch_async_client(httpx.MockTransport(handler))
     result = await client.list_sprints(project_key=None, board_id=1, states=["active"])
 
-    assert result["error"]["code"] == "JIRA_ERROR"
+    assert result["error"] == {"code": "JIRA_ERROR", "message": "Request failed: boom"}
 
 
 async def test_move_issues_batches_of_50(client, replay):

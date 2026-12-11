@@ -22,6 +22,8 @@ async def test_list_sprints_of_recorded_project(client, replay):
                 "state": "future",
                 "startDate": None,
                 "endDate": None,
+                "completeDate": None,
+                "goal": None,
                 "boardId": 2,
                 "boardName": "ONE board",
             }

@@ -8,15 +8,20 @@ Call Jira operations through JiraClient. Each module implements an operation gro
 - create.py: Create issue operations
 - attachment.py: Attachment download operations
 - workflow.py: Issue transitions and comments
-- edit.py: Issue updates and deletion
-- agile.py: Board and sprint operations (Agile REST API)
+- edit.py: Issue updates, assignment, and deletion
+- user.py: Current user and assignable user lookups
+- agile.py: Board, sprint lifecycle, and backlog operations (Agile REST API)
 """
 
 from pathlib import Path
 from typing import Any
 
 from simple_jira_mcp.config import JiraConfig, get_config
-from simple_jira_mcp.jira.agile import AgileOperation
+from simple_jira_mcp.jira.agile import (
+    AgileOperation,
+    CreateSprintParams,
+    UpdateSprintParams,
+)
 from simple_jira_mcp.jira.attachment import AttachmentOperation
 from simple_jira_mcp.jira.base import HttpSession
 from simple_jira_mcp.jira.create import CreateIssueParams, CreateOperation
@@ -27,6 +32,7 @@ from simple_jira_mcp.jira.search import (
     SearchOperation,
     SearchParams,
 )
+from simple_jira_mcp.jira.user import UserOperation
 from simple_jira_mcp.jira.workflow import WorkflowOperation
 from simple_jira_mcp.utils.errors import (
     CONFIG_NOT_FOUND,
@@ -37,26 +43,21 @@ from simple_jira_mcp.utils.errors import (
 # Re-export dataclasses for external use
 __all__ = [
     "CreateIssueParams",
+    "CreateSprintParams",
     "JiraClient",
     "SearchParams",
     "UpdateIssueParams",
+    "UpdateSprintParams",
     "close_clients",
     "get_client",
 ]
 
 
 class JiraClient:
-    """Async client for Jira Cloud REST API v3.
-
-    Each operation class handles its Jira requests through a shared HTTP session.
-    """
+    """Async client for Jira Cloud REST API v3 and Agile REST API v1.0."""
 
     def __init__(self, config: JiraConfig) -> None:
-        """Initialize the Jira client.
-
-        Args:
-            config: Jira configuration with URL and credentials.
-        """
+        """Initialize the Jira client with a shared HTTP session."""
         self.config = config
         self._session = HttpSession(config)
         self._search = SearchOperation(config, self._session)
@@ -65,6 +66,7 @@ class JiraClient:
         self._attachment = AttachmentOperation(config, self._session)
         self._workflow = WorkflowOperation(config, self._session)
         self._edit = EditOperation(config, self._session)
+        self._user = UserOperation(config, self._session)
         self._agile = AgileOperation(config, self._session)
 
     async def aclose(self) -> None:
@@ -79,17 +81,7 @@ class JiraClient:
         next_page_token: str | None = None,
         fields: list[str] | None = None,
     ) -> dict[str, Any] | ErrorResponse:
-        """Search for issues using JQL.
-
-        Args:
-            jql: JQL query string.
-            max_results: Maximum results to return (1-100).
-            next_page_token: Token for cursor-based pagination.
-            fields: Fields to return in the response.
-
-        Returns:
-            Search results or error response.
-        """
+        """Search for issues using JQL."""
         params = SearchParams(
             jql=jql,
             max_results=max_results,
@@ -105,16 +97,7 @@ class JiraClient:
         include_comments: bool = True,
         include_attachments: bool = True,
     ) -> dict[str, Any] | ErrorResponse:
-        """Get detailed information for a single issue.
-
-        Args:
-            issue_key: The Jira issue key (e.g., "ONE-123").
-            include_comments: Whether to include comments.
-            include_attachments: Whether to include attachment metadata.
-
-        Returns:
-            Issue details or error response.
-        """
+        """Get detailed information for a single issue."""
         return await self._issue.get_issue(
             issue_key,
             include_comments=include_comments,
@@ -125,14 +108,7 @@ class JiraClient:
         self,
         params: CreateIssueParams,
     ) -> dict[str, Any] | ErrorResponse:
-        """Create a new issue.
-
-        Args:
-            params: Issue creation parameters.
-
-        Returns:
-            Created issue info or error response.
-        """
+        """Create a new issue."""
         return await self._create.create_issue(params)
 
     async def get_transitions(self, issue_key: str) -> dict[str, Any] | ErrorResponse:
@@ -165,11 +141,48 @@ class JiraClient:
         """Update fields on an issue."""
         return await self._edit.update_issue(issue_key, params)
 
+    async def assign_issue(
+        self, issue_key: str, account_id: str | None
+    ) -> dict[str, Any] | ErrorResponse:
+        """Assign an issue to an account ID, or unassign when None."""
+        return await self._edit.assign_issue(issue_key, account_id)
+
     async def delete_issue(
         self, issue_key: str, *, delete_subtasks: bool = False
     ) -> dict[str, Any] | ErrorResponse:
         """Permanently delete an issue."""
         return await self._edit.delete_issue(issue_key, delete_subtasks=delete_subtasks)
+
+    async def get_current_user(self) -> dict[str, Any] | ErrorResponse:
+        """Return the authenticated Jira user."""
+        return await self._user.get_current_user()
+
+    async def search_assignable_users(
+        self,
+        *,
+        project_key: str | None,
+        issue_key: str | None,
+        query: str | None,
+        max_results: int = 50,
+    ) -> dict[str, Any] | ErrorResponse:
+        """Search users assignable to an issue or project."""
+        return await self._user.search_assignable_users(
+            project_key=project_key,
+            issue_key=issue_key,
+            query=query,
+            max_results=max_results,
+        )
+
+    async def list_boards(
+        self,
+        *,
+        project_key: str | None,
+        board_type: str | None,
+    ) -> dict[str, Any] | ErrorResponse:
+        """List Agile boards, optionally filtered by project or type."""
+        return await self._agile.list_boards(
+            project_key=project_key, board_type=board_type
+        )
 
     async def list_sprints(
         self,
@@ -183,11 +196,49 @@ class JiraClient:
             project_key=project_key, board_id=board_id, states=states
         )
 
+    async def create_sprint(
+        self, params: CreateSprintParams
+    ) -> dict[str, Any] | ErrorResponse:
+        """Create a future sprint on a board."""
+        return await self._agile.create_sprint(params)
+
+    async def update_sprint(
+        self, sprint_id: int, params: UpdateSprintParams
+    ) -> dict[str, Any] | ErrorResponse:
+        """Partially update a sprint."""
+        return await self._agile.update_sprint(sprint_id, params)
+
+    async def start_sprint(
+        self,
+        sprint_id: int,
+        *,
+        start_date: str | None = None,
+        end_date: str | None = None,
+        goal: str | None = None,
+    ) -> dict[str, Any] | ErrorResponse:
+        """Start a future sprint by transitioning its state to active."""
+        params = UpdateSprintParams(
+            start_date=start_date, end_date=end_date, goal=goal, state="active"
+        )
+        return await self._agile.update_sprint(sprint_id, params)
+
+    async def close_sprint(self, sprint_id: int) -> dict[str, Any] | ErrorResponse:
+        """Close an active sprint by transitioning its state to closed."""
+        return await self._agile.update_sprint(
+            sprint_id, UpdateSprintParams(state="closed")
+        )
+
     async def move_issues_to_sprint(
         self, sprint_id: int, issue_keys: list[str]
     ) -> dict[str, Any] | ErrorResponse:
         """Move issues into a sprint."""
         return await self._agile.move_issues_to_sprint(sprint_id, issue_keys)
+
+    async def move_issues_to_backlog(
+        self, issue_keys: list[str]
+    ) -> dict[str, Any] | ErrorResponse:
+        """Move issues back to the backlog."""
+        return await self._agile.move_issues_to_backlog(issue_keys)
 
     async def download_attachment(
         self,
@@ -196,17 +247,7 @@ class JiraClient:
         issue_key: str,
         filename: str,
     ) -> dict[str, Any] | ErrorResponse:
-        """Download an attachment to a local file.
-
-        Args:
-            attachment_id: The attachment ID.
-            output_dir: Directory to save the file.
-            issue_key: The issue key (for subdirectory).
-            filename: The original filename.
-
-        Returns:
-            Download result or error response.
-        """
+        """Download an attachment to a local file."""
         return await self._attachment.download_attachment(
             attachment_id,
             output_dir,
@@ -221,14 +262,7 @@ _retired: list[JiraClient] = []
 
 
 def get_client(config_id: str | None = None) -> JiraClient | ErrorResponse:
-    """Return the pooled client for a configuration.
-
-    Args:
-        config_id: The configuration ID. If None, the default config is used.
-
-    Returns:
-        The client, or a CONFIG_NOT_FOUND error response.
-    """
+    """Return the pooled client for a configuration, or CONFIG_NOT_FOUND."""
     config = get_config(config_id)
     if not config:
         message = (

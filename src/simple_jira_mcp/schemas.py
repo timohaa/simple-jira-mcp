@@ -4,7 +4,12 @@ from typing import Annotated, Any
 
 from pydantic import BeforeValidator, Field
 
-from simple_jira_mcp.utils.validation import MAX_LIMIT, MIN_LIMIT, SearchField
+from simple_jira_mcp.utils.validation import (
+    MAX_LIMIT,
+    MIN_LIMIT,
+    BoardType,
+    SearchField,
+)
 
 
 def _reject_bool(value: object) -> object:
@@ -144,4 +149,66 @@ SprintId = Annotated[
 ]
 IssueKeys = Annotated[
     list[str], Field(description='Issue keys to move, e.g. ["ONE-1", "ONE-2"].')
+]
+
+# search_assignable_users & assign_issue
+UserProjectKey = Annotated[
+    str | None,
+    Field(description="Project key, e.g. ONE. Lists users assignable in this project."),
+]
+UserIssueKey = Annotated[
+    str | None,
+    Field(description="Issue key, e.g. ONE-123. Takes precedence over project_key."),
+]
+UserQuery = Annotated[
+    str | None,
+    Field(description="Filter users by display name or email prefix."),
+]
+UserLimit = Annotated[
+    int,
+    Field(ge=MIN_LIMIT, le=MAX_LIMIT, description="Maximum users to return."),
+    BeforeValidator(_reject_bool),
+]
+AssignAccountId = Annotated[
+    str | None,
+    Field(
+        description=(
+            "Atlassian account ID from search_assignable_users or get_current_user. "
+            "Omit or pass null to unassign."
+        )
+    ),
+]
+
+# list_boards
+BoardProjectKey = Annotated[
+    str | None,
+    Field(description="Filter boards to a project key, e.g. ONE."),
+]
+BoardTypeFilter = Annotated[
+    BoardType | None,
+    Field(description="Filter boards by type: scrum, kanban, or simple."),
+]
+
+# create_sprint, update_sprint, start_sprint
+RequiredBoardId = Annotated[
+    int,
+    BeforeValidator(_reject_bool),
+    Field(description="Board ID from list_boards."),
+]
+SprintName = Annotated[str, Field(description="Sprint name, e.g. Sprint 12.")]
+NewSprintName = Annotated[str | None, Field(description="New sprint name.")]
+SprintStartDate = Annotated[
+    str | None,
+    Field(description="ISO 8601 datetime with timezone, e.g. 2026-06-01T09:00:00Z."),
+]
+SprintEndDate = Annotated[
+    str | None,
+    Field(description="ISO 8601 datetime with timezone, e.g. 2026-06-15T17:00:00Z."),
+]
+SprintGoal = Annotated[str | None, Field(description="Sprint goal text.")]
+
+# move_issues_to_backlog
+BacklogIssueKeys = Annotated[
+    list[str],
+    Field(description='Issue keys to move to the backlog, e.g. ["ONE-1", "ONE-2"].'),
 ]

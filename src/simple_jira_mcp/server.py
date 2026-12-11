@@ -9,16 +9,23 @@ from mcp.types import CallToolResult, ToolAnnotations
 from simple_jira_mcp import schemas
 from simple_jira_mcp.app import READ_ONLY, log_call, mcp, tool_result
 from simple_jira_mcp.config import load_configs
+from simple_jira_mcp.sprint_tools import register_sprint_tools
 from simple_jira_mcp.tools.configs import list_configs as _list_configs
 from simple_jira_mcp.tools.issue import get_issue as _get_issue
 from simple_jira_mcp.tools.search import search_issues as _search_issues
+from simple_jira_mcp.tools.sprint import list_boards as _list_boards
 from simple_jira_mcp.tools.sprint import list_sprints as _list_sprints
+from simple_jira_mcp.tools.user import get_current_user as _get_current_user
+from simple_jira_mcp.tools.user import (
+    search_assignable_users as _search_assignable_users,
+)
 from simple_jira_mcp.tools.workflow import get_transitions as _get_transitions
 from simple_jira_mcp.write_tools import register_write_tools
 
 logger = logging.getLogger(__name__)
 
 register_write_tools(mcp)
+register_sprint_tools(mcp)
 
 
 @mcp.tool(
@@ -102,13 +109,84 @@ async def get_transitions(
 
 
 @mcp.tool(
+    title="Get current Jira user",
+    description=(
+        "Get the authenticated Jira user's account_id and display_name. "
+        "Use account_id with assign_issue, create_issue, or update_issue."
+    ),
+    annotations=READ_ONLY,
+)
+async def get_current_user(config_id: schemas.ConfigId = None) -> CallToolResult:
+    """Get the authenticated Jira user."""
+    log_call("get_current_user", config_id=config_id)
+    return tool_result(await _get_current_user(config_id=config_id))
+
+
+@mcp.tool(
+    title="Search assignable Jira users",
+    description=(
+        "Search users who can be assigned to an issue or project. Give "
+        "project_key or issue_key (issue_key takes precedence), plus an "
+        "optional name/email query. Use account_id with assign_issue."
+    ),
+    annotations=READ_ONLY,
+)
+async def search_assignable_users(
+    project_key: schemas.UserProjectKey = None,
+    issue_key: schemas.UserIssueKey = None,
+    query: schemas.UserQuery = None,
+    limit: schemas.UserLimit = 50,
+    config_id: schemas.ConfigId = None,
+) -> CallToolResult:
+    """Search users assignable to an issue or project."""
+    log_call(
+        "search_assignable_users",
+        project_key=project_key,
+        issue_key=issue_key,
+        config_id=config_id,
+    )
+    return tool_result(
+        await _search_assignable_users(
+            project_key=project_key,
+            issue_key=issue_key,
+            query=query,
+            limit=limit,
+            config_id=config_id,
+        )
+    )
+
+
+@mcp.tool(
+    title="List Jira boards",
+    description=(
+        "List Agile boards, optionally filtered by project_key and board_type "
+        "(scrum, kanban, simple). Use a board id with list_sprints or create_sprint."
+    ),
+    annotations=READ_ONLY,
+)
+async def list_boards(
+    project_key: schemas.BoardProjectKey = None,
+    board_type: schemas.BoardTypeFilter = None,
+    config_id: schemas.ConfigId = None,
+) -> CallToolResult:
+    """List Agile boards."""
+    log_call("list_boards", project_key=project_key, config_id=config_id)
+    return tool_result(
+        await _list_boards(
+            project_key=project_key,
+            board_type=board_type,
+            config_id=config_id,
+        )
+    )
+
+
+@mcp.tool(
     title="List Jira sprints",
     description=(
         "List sprints of a Jira board, or of every board in a project, using the "
         "Agile API. Give project_key or board_id. state is a comma-separated "
         "filter of active, future, closed. Returns sprint id, name, state, "
-        "startDate, endDate, boardId, and boardName. Use an id with "
-        "move_issues_to_sprint."
+        "startDate, endDate, completeDate, goal, boardId, and boardName."
     ),
     annotations=READ_ONLY,
 )

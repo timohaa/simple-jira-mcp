@@ -2,6 +2,7 @@
 
 import re
 from collections.abc import Sequence
+from datetime import datetime
 from typing import Literal, get_args
 
 # [0-9] and \Z, not \d and $: \d accepts any Unicode digit and $ a trailing newline.
@@ -10,6 +11,10 @@ PROJECT_KEY_PATTERN = re.compile(r"^[A-Z][A-Z0-9]+\Z")
 ATTACHMENT_ID_PATTERN = re.compile(r"^[0-9]+\Z")
 
 SPRINT_STATES = frozenset({"active", "future", "closed"})
+
+# Single source for the list_boards schema enum and runtime validation.
+BoardType = Literal["scrum", "kanban", "simple"]
+ALLOWED_BOARD_TYPES: frozenset[str] = frozenset(get_args(BoardType))
 
 MAX_LIMIT = 100
 MIN_LIMIT = 1
@@ -102,6 +107,30 @@ def parse_sprint_states(states: str) -> list[str] | None:
     if not parsed or not all(state in SPRINT_STATES for state in parsed):
         return None
     return parsed
+
+
+def parse_iso_datetime(value: str) -> tuple[datetime, str] | None:
+    """Parse an ISO 8601 datetime with timezone and normalize to milliseconds.
+
+    Args:
+        value: ISO 8601 datetime string with a timezone offset or Z.
+
+    Returns:
+        Tuple of (aware datetime, normalized ISO string), or None if invalid.
+    """
+    trimmed = value.strip()
+    if not trimmed or not any(sep in trimmed for sep in ("T", "t", " ")):
+        return None
+    try:
+        parsed = datetime.fromisoformat(trimmed)
+    except ValueError:
+        return None
+    if parsed.tzinfo is None or parsed.utcoffset() is None:
+        return None
+    formatted = parsed.isoformat(timespec="milliseconds")
+    if formatted.endswith("+00:00"):
+        formatted = f"{formatted[:-6]}Z"
+    return parsed, formatted
 
 
 def validate_limit(limit: int) -> bool:

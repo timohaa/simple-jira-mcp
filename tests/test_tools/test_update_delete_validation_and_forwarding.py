@@ -7,6 +7,7 @@ from simple_jira_mcp.tools import edit
 
 TOOL_ARGUMENTS = [
     ("update_issue", {"summary": "Title"}),
+    ("assign_issue", {"assignee_account_id": "account-1"}),
     ("delete_issue", {}),
 ]
 
@@ -130,3 +131,25 @@ async def test_delete_issue_forwards_subtask_flag(client_method, delete_subtasks
     await edit.delete_issue("ONE-123", delete_subtasks=delete_subtasks)
 
     method.assert_awaited_once_with("ONE-123", delete_subtasks=delete_subtasks)
+
+
+@pytest.mark.parametrize("account_id,expected", [(" acc ", "acc"), (None, None)])
+async def test_assign_issue_forwards_account_or_unassign(
+    client_method, account_id, expected
+):
+    method = client_method("assign_issue")
+
+    await edit.assign_issue(" one-123 ", assignee_account_id=account_id)
+
+    method.assert_awaited_once_with("ONE-123", expected)
+
+
+@pytest.mark.parametrize("account_id", ["", "   "])
+async def test_assign_issue_rejects_blank_account_id(client_method, account_id):
+    method = client_method("assign_issue")
+
+    result = await edit.assign_issue("ONE-123", assignee_account_id=account_id)
+
+    assert result["error"]["code"] == "VALIDATION_ERROR"
+    assert "Omit or pass null to unassign" in result["error"]["message"]
+    method.assert_not_awaited()
