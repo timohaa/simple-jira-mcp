@@ -9,6 +9,8 @@ and the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-11
+
 ### Added
 
 - `get_current_user` returns the authenticated Jira user's account ID and
