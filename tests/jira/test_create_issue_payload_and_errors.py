@@ -176,19 +176,14 @@ async def test_create_issue_unknown_priority_for_type_without_priority(client, r
     }
 
 
-async def test_create_issue_priority_error_without_priority(client, patch_async_client):
+async def test_create_issue_priority_error_without_priority(client, replay):
     """Test create_issue keeps Jira's message when no priority was sent."""
-    requests = []
+    fault = httpx.Response(400, json={"errors": {"priority": "Priority is required"}})
+    jira = replay("create_invalid_priority", {0: fault})
 
-    def handler(request: httpx.Request) -> httpx.Response:
-        requests.append(request)
-        errors = {"priority": "Priority is required"}
-        return httpx.Response(400, json={"errors": errors})
-
-    patch_async_client(httpx.MockTransport(handler))
     result = await client.create_issue(PARAMS)
 
-    assert len(requests) == 1
+    assert len(jira.requests) == 1
     assert result["error"] == {
         "code": "INVALID_PRIORITY",
         "message": "Priority is required",
@@ -219,22 +214,18 @@ async def test_create_issue_priority_error_preserves_other_field_errors(client, 
     }
 
 
-async def test_create_issue_type_error_preserves_other_field_errors(
-    client, patch_async_client
-):
-    patch_async_client(
-        httpx.MockTransport(
-            lambda _: httpx.Response(
-                400,
-                json={
-                    "errors": {
-                        "issuetype": "Specify a valid issue type",
-                        "summary": "Summary is required",
-                    }
-                },
-            )
-        )
+async def test_create_issue_type_error_preserves_other_field_errors(client, replay):
+    """Sibling field errors are kept alongside the issue type error."""
+    fault = httpx.Response(
+        400,
+        json={
+            "errors": {
+                "issuetype": "Specify a valid issue type",
+                "summary": "Summary is required",
+            }
+        },
     )
+    jira = replay("create_invalid_issue_type", {0: fault})
 
     result = await client.create_issue(replace(PARAMS, issue_type="NoSuchType"))
 
@@ -244,6 +235,7 @@ async def test_create_issue_type_error_preserves_other_field_errors(
             "Specify a valid issue type. Other errors: summary: Summary is required."
         ),
     }
+    assert len(jira.requests) == 1
 
 
 @pytest.mark.parametrize(
