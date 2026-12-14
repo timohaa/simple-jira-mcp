@@ -9,6 +9,8 @@ and the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+## [0.11.1] - 2026-12-14
+
 ### Fixed
 
 - `adf_to_text` preserves mentions, dates, Smart Links, emoji, statuses, and
