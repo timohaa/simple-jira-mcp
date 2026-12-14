@@ -9,6 +9,14 @@ and the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+### Changed
+
+- Every tool schema sets `additionalProperties: false`, and a call with an
+  unknown argument fails with `isError` instead of silently using defaults
+- `transition_issue` is annotated as destructive and non-idempotent, and
+  `move_issues_to_sprint` and `move_issues_to_backlog` as destructive and
+  idempotent, so clients can ask before running them
+
 ## [0.11.1] - 2026-12-14
 
 ### Fixed

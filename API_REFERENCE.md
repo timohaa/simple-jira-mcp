@@ -12,8 +12,9 @@ content. A failed call sets the MCP result's `isError` flag and returns:
 ```
 
 The MCP SDK rejects arguments that violate a tool's input schema before the
-tool runs. Examples include missing required arguments, wrong types,
-`limit` outside 1-100, and `fields` values outside the allowlist. These
+tool runs. Examples include missing required arguments, unknown arguments,
+wrong types, `limit` outside 1-100, and `fields` values outside the
+allowlist. These
 results set `isError` and contain the SDK's plain-text validation message.
 
 When Jira rejects a request with 400, the message lists every field error as
@@ -24,8 +25,11 @@ as `Other errors: ...`.
 Tool annotations: `list_configs`, `search_issues`, `get_issue`,
 `get_transitions`, `get_current_user`, `search_assignable_users`, `list_boards`,
 and `list_sprints` are marked read-only. `update_issue`, `assign_issue`,
-`delete_issue`, `update_sprint`, and `close_sprint` are marked destructive and
-idempotent. The other eight are marked non-destructive and non-idempotent.
+`delete_issue`, `update_sprint`, `close_sprint`, `move_issues_to_sprint`, and
+`move_issues_to_backlog` are marked destructive and idempotent.
+`transition_issue` is marked destructive and non-idempotent, because it
+overwrites the status and a repeat call can run another transition. The other
+five are marked non-destructive and non-idempotent.
 Repeating an idempotent call leaves Jira in the same state. For example,
 repeating `delete_issue` leaves the issue deleted and returns
 `ISSUE_NOT_FOUND`.
