@@ -118,7 +118,6 @@ from any directory.
     "jira": {
       "command": "/path/to/simple-jira-mcp/venv/bin/python",
       "args": ["-m", "simple_jira_mcp"],
-      "cwd": "/path/to/simple-jira-mcp",
       "env": {
         "JIRA_CONFIG_JSON": "[{\"id\": \"work\", \"url\": \"https://your-domain.atlassian.net\", \"email\": \"your-email@example.com\", \"token\": \"your-api-token\"}]"
       }
@@ -126,6 +125,10 @@ from any directory.
   }
 }
 ```
+
+Claude Desktop does not document `cwd`, so this snippet omits it. Pass
+`output_dir` to `download_attachment`. Otherwise, downloads use the directory
+from which Claude Desktop launched the server.
 
 ### Claude Code (CLI)
 
@@ -227,7 +230,6 @@ Access via Cursor Settings > MCP.
     "jira": {
       "command": "/path/to/simple-jira-mcp/venv/bin/python",
       "args": ["-m", "simple_jira_mcp"],
-      "cwd": "/path/to/simple-jira-mcp",
       "env": {
         "JIRA_CONFIG_JSON": "[{\"id\": \"work\", \"url\": \"https://your-domain.atlassian.net\", \"email\": \"your-email@example.com\", \"token\": \"your-api-token\"}]"
       }
@@ -237,6 +239,10 @@ Access via Cursor Settings > MCP.
 ```
 
 Access via Windsurf Settings > Cascade > Plugins (MCP servers).
+
+Windsurf does not document `cwd`, so this snippet omits it. Pass `output_dir`
+to `download_attachment`. Otherwise, downloads use the directory from which
+Windsurf launched the server.
 
 ### VS Code with GitHub Copilot
 
