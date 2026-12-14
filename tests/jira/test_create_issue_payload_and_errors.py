@@ -195,6 +195,57 @@ async def test_create_issue_priority_error_without_priority(client, patch_async_
     }
 
 
+async def test_create_issue_priority_error_preserves_other_field_errors(client, replay):
+    """Sibling field errors are kept alongside the priority suggestion."""
+    fault = httpx.Response(
+        400,
+        json={
+            "errors": {
+                "priority": "The priority selected is invalid.",
+                "duedate": "Error parsing date",
+            }
+        },
+    )
+    replay("create_invalid_priority", {0: fault})
+
+    result = await client.create_issue(replace(PARAMS, priority="NoSuchPriority"))
+
+    assert result["error"] == {
+        "code": "INVALID_PRIORITY",
+        "message": (
+            f"{INVALID} Valid priorities: Highest, High, Medium, Low, Lowest. "
+            "Other errors: duedate: Error parsing date."
+        ),
+    }
+
+
+async def test_create_issue_type_error_preserves_other_field_errors(
+    client, patch_async_client
+):
+    patch_async_client(
+        httpx.MockTransport(
+            lambda _: httpx.Response(
+                400,
+                json={
+                    "errors": {
+                        "issuetype": "Specify a valid issue type",
+                        "summary": "Summary is required",
+                    }
+                },
+            )
+        )
+    )
+
+    result = await client.create_issue(replace(PARAMS, issue_type="NoSuchType"))
+
+    assert result["error"] == {
+        "code": "INVALID_ISSUE_TYPE",
+        "message": (
+            "Specify a valid issue type. Other errors: summary: Summary is required."
+        ),
+    }
+
+
 @pytest.mark.parametrize(
     "response,code,message",
     [

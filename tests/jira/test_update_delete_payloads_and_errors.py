@@ -290,3 +290,30 @@ async def test_priority_mention_does_not_trigger_editmeta(
     result = await client.update_issue("ONE-1", UpdateIssueParams(priority="High"))
     assert [r.method for r in jira.requests] == ["PUT"]
     assert result["error"] == {"code": code, "message": message}
+
+
+async def test_update_issue_priority_error_preserves_other_field_errors(client, replay):
+    """Sibling field errors are kept when priority triggers editmeta lookup."""
+    fault = httpx.Response(
+        400,
+        json={
+            "errors": {
+                "priority": "Invalid priority",
+                "duedate": "Error parsing date",
+            }
+        },
+    )
+    replay("update_invalid_priority", {0: fault})
+
+    result = await client.update_issue(
+        "ONE-1",
+        UpdateIssueParams(priority="NoSuchPriority", fields={"duedate": "bad"}),
+    )
+
+    assert result["error"] == {
+        "code": "INVALID_PRIORITY",
+        "message": (
+            f"{INVALID} Valid priorities: Highest, High, Medium, Low, Lowest. "
+            "Other errors: duedate: Error parsing date."
+        ),
+    }

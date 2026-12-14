@@ -71,11 +71,33 @@ async def test_transitions_missing_id_or_name_do_not_raise(client, patch_async_c
 
 
 @pytest.mark.parametrize(
-    "messages,expected",
-    [({"detail": "denied"}, "Jira API error: 403"), ("Access denied", "Access denied")],
+    "body,expected",
+    [
+        ({"errorMessages": {"detail": "denied"}}, "Jira API error: 403"),
+        ({"errorMessages": "Access denied"}, "Access denied"),
+        (
+            {"errorMessages": ["First error", "Second error"]},
+            "First error, Second error",
+        ),
+        (
+            {
+                "errors": {"summary": "Too short"},
+                "errorMessages": ["Workflow validator failed"],
+            },
+            "summary: Too short, Workflow validator failed",
+        ),
+        (
+            {
+                "errors": {"project": "Missing project"},
+                "errorMessages": ["Missing project", "Extra detail"],
+            },
+            "project: Missing project, Extra detail",
+        ),
+        ({"errorMessages": [""]}, "Jira API error: 403"),
+    ],
 )
-async def test_malformed_error_messages(client, replay, messages, expected):
-    replay("delete_issue", {0: httpx.Response(403, json={"errorMessages": messages})})
+async def test_malformed_error_messages(client, replay, body, expected):
+    replay("delete_issue", {0: httpx.Response(403, json=body)})
     result = await client.delete_issue("ONE-3")
     assert result["error"] == {"code": "JIRA_ERROR", "message": expected}
 

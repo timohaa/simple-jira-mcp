@@ -112,7 +112,7 @@ class JiraClientBase:
         params: dict[str, str] | None = None,
         payload: dict[str, Any] | None = None,
         success_status: int = HTTP_OK,
-        classify_priority: bool = False,
+        return_bad_request: bool = False,
         not_found: tuple[str, str] = (ISSUE_NOT_FOUND, "Issue not found"),
     ) -> httpx.Response | ErrorResponse:
         """Send a request and return the response on success or a mapped error."""
@@ -132,9 +132,11 @@ class JiraClientBase:
         if response.status_code in status_errors:
             code, message = status_errors[response.status_code]
             return error_response(code, message)
-        if response.status_code == success_status:
+        if response.status_code == success_status or (
+            return_bad_request and response.status_code == HTTP_BAD_REQUEST
+        ):
             return response
-        return self._request_error(response, classify_priority)
+        return self._request_error(response)
 
     async def _request(
         self,
@@ -144,7 +146,6 @@ class JiraClientBase:
         params: dict[str, str] | None = None,
         payload: dict[str, Any] | None = None,
         success_status: int = HTTP_OK,
-        classify_priority: bool = False,
         not_found: tuple[str, str] = (ISSUE_NOT_FOUND, "Issue not found"),
     ) -> dict[str, Any] | ErrorResponse:
         """Send a request expecting an empty body or a JSON object."""
@@ -154,7 +155,6 @@ class JiraClientBase:
             params=params,
             payload=payload,
             success_status=success_status,
-            classify_priority=classify_priority,
             not_found=not_found,
         )
         if is_error(response):
@@ -178,34 +178,34 @@ class JiraClientBase:
         return self._json_list(response)
 
     @staticmethod
-    def _request_error(
-        response: httpx.Response, classify_priority: bool
-    ) -> ErrorResponse:
-        """Map field errors before flattening Jira's details into a message."""
+    def _request_error(response: httpx.Response) -> ErrorResponse:
+        """Map an error response status and Jira details into an ErrorResponse."""
         code = (
             VALIDATION_ERROR if response.status_code == HTTP_BAD_REQUEST else JIRA_ERROR
         )
-        errors, detail = JiraClientBase._error_details(response)
-        if classify_priority and code == VALIDATION_ERROR and "priority" in errors:
-            code = INVALID_PRIORITY
+        _, detail = JiraClientBase._error_details(response)
         return error_response(code, detail or f"Jira API error: {response.status_code}")
 
-    @staticmethod
-    def _error_details(response: httpx.Response) -> tuple[dict[str, Any], str | None]:
-        """Read Jira's field errors and its error details as one message."""
-        try:
-            data = as_object(response.json())
-        except ValueError:
+    @classmethod
+    def _error_details(
+        cls, response: httpx.Response, *, exclude: str | None = None
+    ) -> tuple[dict[str, Any], str | None]:
+        """Read Jira's field errors and unique errorMessages as one message."""
+        data = as_object(cls._decode_json(response))
+        if not data:
             return {}, None
         errors = as_object(data.get("errors"))
+        parts = [f"{key}: {value}" for key, value in errors.items() if key != exclude]
+        seen = {str(value) for value in errors.values()}
         messages = data.get("errorMessages")
-        if errors:
-            return errors, ", ".join(f"{key}: {value}" for key, value in errors.items())
-        if isinstance(messages, str) and messages:
-            return errors, messages
-        if isinstance(messages, list) and messages:
-            return errors, str(messages[0])
-        return errors, None
+        raw = [messages] if isinstance(messages, str) else messages
+        if isinstance(raw, list):
+            for item in raw:
+                text = str(item)
+                if text and text not in seen:
+                    seen.add(text)
+                    parts.append(text)
+        return errors, ", ".join(parts) if parts else None
 
     @staticmethod
     def _decode_json(response: httpx.Response) -> object:
@@ -235,12 +235,17 @@ class JiraClientBase:
 
     @classmethod
     def _priority_error(
-        cls, message: str, allowed: list[dict[str, Any]]
+        cls,
+        message: str,
+        allowed: list[dict[str, Any]],
+        other: str | None = None,
     ) -> ErrorResponse:
-        """Build INVALID_PRIORITY, appending the allowed names when known."""
+        """Build INVALID_PRIORITY, appending allowed names and other errors."""
         names = [name for item in allowed if (name := cls._extract_name(item))]
         if names:
             message += f" Valid priorities: {', '.join(names)}."
+        if other:
+            message += f" Other errors: {other}."
         return error_response(INVALID_PRIORITY, message)
 
     @staticmethod
@@ -252,16 +257,12 @@ class JiraClientBase:
     @staticmethod
     def _extract_display_name(obj: dict[str, Any] | None) -> str | None:
         """Extract 'displayName' field from a Jira user object."""
-        if obj and isinstance(obj, dict):
-            return obj.get("displayName")
-        return None
+        return as_object(obj).get("displayName")
 
     @staticmethod
     def _extract_key(obj: dict[str, Any] | None) -> str | None:
         """Extract 'key' field from a Jira object."""
-        if obj and isinstance(obj, dict):
-            return obj.get("key")
-        return None
+        return as_object(obj).get("key")
 
     def _browse_url(self, key: object) -> str | None:
         """Link to an issue in the Jira UI, or None without a usable key."""
@@ -269,16 +270,14 @@ class JiraClientBase:
 
     def _extract_comments(self, comment_data: object) -> list[dict[str, Any]]:
         """Extract comments from issue data."""
-        comments = []
-        for comment in object_list(as_object(comment_data).get("comments")):
-            comments.append(
-                {
-                    "author": self._extract_display_name(comment.get("author")),
-                    "created": comment.get("created"),
-                    "body": adf_to_text(comment.get("body")),
-                }
-            )
-        return comments
+        return [
+            {
+                "author": self._extract_display_name(comment.get("author")),
+                "created": comment.get("created"),
+                "body": adf_to_text(comment.get("body")),
+            }
+            for comment in object_list(as_object(comment_data).get("comments"))
+        ]
 
     def _extract_attachments(self, attachment_data: object) -> list[dict[str, Any]]:
         """Extract attachment metadata from issue data."""

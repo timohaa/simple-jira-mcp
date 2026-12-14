@@ -91,16 +91,21 @@ class CreateOperation(JiraClientBase):
         result = self._handle_response(response)
         rejected = is_error(result) and result["error"]["code"] == INVALID_PRIORITY
         if params.priority and rejected:
-            return await self._invalid_priority(params)
+            _, other = self._error_details(response, exclude="priority")
+            return await self._invalid_priority(params, other)
         return result
 
-    async def _invalid_priority(self, params: CreateIssueParams) -> ErrorResponse:
+    async def _invalid_priority(
+        self, params: CreateIssueParams, other: str | None = None
+    ) -> ErrorResponse:
         """Name the rejected priority and list the ones the issue type accepts."""
         message = (
             f"Priority '{params.priority}' is not valid for {params.issue_type} "
             f"issues in {params.project_key}."
         )
-        return self._priority_error(message, await self._allowed_priorities(params))
+        return self._priority_error(
+            message, await self._allowed_priorities(params), other=other
+        )
 
     async def _allowed_priorities(
         self, params: CreateIssueParams
@@ -140,7 +145,7 @@ class CreateOperation(JiraClientBase):
             return self._handle_bad_request(response)
 
         if response.status_code not in (HTTP_OK, HTTP_CREATED):
-            return self._request_error(response, classify_priority=False)
+            return self._request_error(response)
 
         data = self._json_object(response)
         if is_error(data):
@@ -166,10 +171,16 @@ class CreateOperation(JiraClientBase):
     def _handle_bad_request(self, response: httpx.Response) -> ErrorResponse:
         """Handle 400 Bad Request response."""
         errors, detail = self._error_details(response)
-        if "issuetype" in errors:
-            return error_response(INVALID_ISSUE_TYPE, str(errors["issuetype"]))
-        if "priority" in errors:
-            return error_response(INVALID_PRIORITY, str(errors["priority"]))
+        for field, code in (
+            ("issuetype", INVALID_ISSUE_TYPE),
+            ("priority", INVALID_PRIORITY),
+        ):
+            if field in errors:
+                message = str(errors[field])
+                _, other = self._error_details(response, exclude=field)
+                if other:
+                    message = f"{message.rstrip('.')}. Other errors: {other}."
+                return error_response(code, message)
         if detail:
             return error_response(VALIDATION_ERROR, detail)
         return error_response(JIRA_ERROR, "Jira API error: 400")

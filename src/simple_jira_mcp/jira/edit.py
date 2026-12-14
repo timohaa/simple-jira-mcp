@@ -5,6 +5,7 @@ from typing import Any
 
 from simple_jira_mcp.jira.adf import text_to_adf
 from simple_jira_mcp.jira.base import (
+    HTTP_BAD_REQUEST,
     HTTP_NO_CONTENT,
     ISSUE_PATH,
     JiraClientBase,
@@ -12,7 +13,6 @@ from simple_jira_mcp.jira.base import (
     object_list,
 )
 from simple_jira_mcp.utils.errors import (
-    INVALID_PRIORITY,
     VALIDATION_ERROR,
     ErrorResponse,
     error_response,
@@ -42,37 +42,40 @@ class EditOperation(JiraClientBase):
         fields = self._build_fields(params)
         if is_error(fields):
             return fields
-        result = await self._request(
+        response = await self._send(
             "PUT",
             f"{self.base_url}{ISSUE_PATH}/{issue_key}",
             payload={"fields": fields},
             success_status=HTTP_NO_CONTENT,
-            classify_priority=params.priority is not None,
+            return_bad_request=params.priority is not None,
         )
-        if is_error(result):
-            if (
-                params.priority is not None
-                and result["error"]["code"] == INVALID_PRIORITY
-            ):
-                return await self._invalid_priority(issue_key, params.priority)
-            return result
+        if is_error(response):
+            return response
+        if response.status_code == HTTP_BAD_REQUEST:
+            errors, detail = self._error_details(response)
+            if params.priority is not None and "priority" in errors:
+                _, other = self._error_details(response, exclude="priority")
+                return await self._invalid_priority(issue_key, params.priority, other)
+            return error_response(VALIDATION_ERROR, detail or "Jira API error: 400")
         return {
             "key": issue_key,
             "url": f"{self.base_url}/browse/{issue_key}",
             "updated": sorted(fields),
         }
 
-    async def _invalid_priority(self, issue_key: str, priority: str) -> ErrorResponse:
+    async def _invalid_priority(
+        self, issue_key: str, priority: str, other: str | None = None
+    ) -> ErrorResponse:
         """Name the rejected priority and list the ones the issue accepts."""
         message = f"Priority '{priority}' is not valid for {issue_key}."
         meta = await self._request(
             "GET", f"{self.base_url}{ISSUE_PATH}/{issue_key}/editmeta"
         )
         if is_error(meta):
-            return self._priority_error(message, [])
+            return self._priority_error(message, [], other=other)
         priority_field = as_object(as_object(meta.get("fields")).get("priority"))
         allowed = object_list(priority_field.get("allowedValues"))
-        return self._priority_error(message, allowed)
+        return self._priority_error(message, allowed, other=other)
 
     async def assign_issue(
         self, issue_key: str, account_id: str | None
