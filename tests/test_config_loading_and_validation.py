@@ -170,14 +170,42 @@ class TestConfigValidation:
         [
             "https://test.atlassian.net:abc",
             "https://test.atlassian.net:99999",
+            "https://test.atlassian.net:0",
             "https://[test.atlassian.net",
         ],
-        ids=["non-numeric-port", "port-out-of-range", "unclosed-bracket"],
+        ids=["non-numeric-port", "port-out-of-range", "port-zero", "unclosed-bracket"],
     )
     def test_rejects_malformed_host_or_port(self, clean_config, url):
         with pytest.raises(
             ValueError, match="Config 'test' has invalid 'url': malformed host or port"
         ):
+            _load({"url": url})
+
+    @pytest.mark.parametrize(
+        "url",
+        [
+            "https://test.atlassian.net/jira\npath",
+            "https://test.atlassian.net/jira path",
+            "https://test.atlassian.net/jira\x7fpath",
+        ],
+        ids=["newline-in-path", "space-in-path", "del-in-path"],
+    )
+    def test_rejects_url_whitespace_and_control_chars(self, clean_config, url):
+        with pytest.raises(
+            ValueError, match="must not include whitespace or control characters"
+        ):
+            _load({"url": url})
+
+    @pytest.mark.parametrize(
+        "url",
+        [
+            "https://user:pass@test.atlassian.net",
+            "https://user@test.atlassian.net",
+        ],
+        ids=["user-and-pass", "user-only"],
+    )
+    def test_rejects_embedded_credentials(self, clean_config, url):
+        with pytest.raises(ValueError, match="must not include embedded credentials"):
             _load({"url": url})
 
     @pytest.mark.parametrize(

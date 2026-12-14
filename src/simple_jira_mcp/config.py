@@ -3,6 +3,7 @@
 import json
 import logging
 import os
+import re
 import sys
 from dataclasses import dataclass, field
 from typing import Any
@@ -12,6 +13,7 @@ logger = logging.getLogger(__name__)
 
 
 DEFAULT_TIMEOUT = 30.0
+_UNSAFE_URL_CHAR = re.compile(r"[\x00-\x1f\x7f]|\s")
 
 
 REQUIRED_FIELDS = ("id", "url", "email", "token")
@@ -72,6 +74,49 @@ def _parse_timeout(item: dict[str, Any], config_id: str) -> float:
     return float(value)
 
 
+def _validate_url(url: str, config_id: str) -> str:
+    """Validate a Jira base URL and strip trailing slashes."""
+    # Basic auth over plain http would send the API token in cleartext.
+    if not url.lower().startswith("https://"):
+        msg = f"Config '{config_id}' has invalid 'url': must start with https://"
+        raise ValueError(msg)
+    if _UNSAFE_URL_CHAR.search(url):
+        msg = (
+            f"Config '{config_id}' has invalid 'url': "
+            "must not include whitespace or control characters"
+        )
+        raise ValueError(msg)
+    try:
+        parts = urlsplit(url)
+        host = parts.hostname
+        # Reading the port validates it: urlsplit parses it lazily.
+        port = parts.port
+    except ValueError:
+        msg = f"Config '{config_id}' has invalid 'url': malformed host or port"
+        raise ValueError(msg) from None
+    if port == 0:
+        msg = f"Config '{config_id}' has invalid 'url': malformed host or port"
+        raise ValueError(msg)
+    if parts.username is not None or parts.password is not None:
+        msg = (
+            f"Config '{config_id}' has invalid 'url': "
+            "must not include embedded credentials"
+        )
+        raise ValueError(msg)
+    if not host:
+        msg = f"Config '{config_id}' has invalid 'url': must include a host"
+        raise ValueError(msg)
+    # API paths are appended to the URL, so a query or fragment would
+    # swallow them.
+    if "?" in url or "#" in url:
+        msg = (
+            f"Config '{config_id}' has invalid 'url': "
+            "must not include a query string or fragment"
+        )
+        raise ValueError(msg)
+    return url.rstrip("/")
+
+
 def _parse_config(item: object) -> JiraConfig:
     """Validate one raw config object from JIRA_CONFIG_JSON.
 
@@ -83,8 +128,8 @@ def _parse_config(item: object) -> JiraConfig:
 
     Raises:
         ValueError: If the item is not an object, a required field is missing,
-            not a string or empty, the URL is not a valid https URL without
-            query or fragment, or the timeout is invalid.
+            not a string or empty, the URL is invalid, or the timeout is
+            invalid.
     """
     if not isinstance(item, dict):
         msg = "Each config must be an object"
@@ -103,33 +148,9 @@ def _parse_config(item: object) -> JiraConfig:
             msg = f"Field '{name}' in config must not be empty"
             raise ValueError(msg)
 
-    # Basic auth over plain http would send the API token in cleartext.
-    if not values["url"].lower().startswith("https://"):
-        msg = f"Config '{values['id']}' has invalid 'url': must start with https://"
-        raise ValueError(msg)
-    try:
-        parts = urlsplit(values["url"])
-        host = parts.hostname
-        # Reading the port validates it: urlsplit parses it lazily.
-        _ = parts.port
-    except ValueError:
-        msg = f"Config '{values['id']}' has invalid 'url': malformed host or port"
-        raise ValueError(msg) from None
-    if not host or any(char.isspace() for char in host):
-        msg = f"Config '{values['id']}' has invalid 'url': must include a host"
-        raise ValueError(msg)
-    # API paths are appended to the URL, so a query or fragment would
-    # swallow them.
-    if "?" in values["url"] or "#" in values["url"]:
-        msg = (
-            f"Config '{values['id']}' has invalid 'url': "
-            "must not include a query string or fragment"
-        )
-        raise ValueError(msg)
-
     return JiraConfig(
         id=values["id"],
-        url=values["url"].rstrip("/"),
+        url=_validate_url(values["url"], values["id"]),
         email=values["email"],
         token=values["token"],
         timeout=_parse_timeout(item, values["id"]),
