@@ -16,6 +16,11 @@ tool runs. Examples include missing required arguments, wrong types,
 `limit` outside 1-100, and `fields` values outside the allowlist. These
 results set `isError` and contain the SDK's plain-text validation message.
 
+When Jira rejects a request with 400, the message lists every field error as
+`field: message` and then each distinct `errorMessages` entry. An
+`INVALID_ISSUE_TYPE` or `INVALID_PRIORITY` message appends the remaining errors
+as `Other errors: ...`.
+
 Tool annotations: `list_configs`, `search_issues`, `get_issue`,
 `get_transitions`, `get_current_user`, `search_assignable_users`, `list_boards`,
 and `list_sprints` are marked read-only. `update_issue`, `assign_issue`,
@@ -378,10 +383,11 @@ Example inputs:
   `<issue_key>` subdirectory if needed. If that path already exists, the
   attachment ID is appended to the stem (`log.txt` → `log-10042.txt`) so
   same-named attachments on one issue do not overwrite each other.
-  Downloading the same attachment again replaces its suffixed copy atomically
-  after the download completes, keeping any prior copy if the transfer fails.
-  A symlink at the first path counts as taken. A symlink at the `<issue_key>`
-  directory or the suffixed path returns `DOWNLOAD_FAILED`.
+  An existing file at the suffixed path is replaced atomically after the
+  download completes. If the transfer fails, the existing file stays.
+  A symlink at the first path counts as taken. A symlink at the suffixed
+  path, or a symlink or non-directory at `<issue_key>`, returns
+  `DOWNLOAD_FAILED`.
 - Returns: `{"success": true, "filename": str, "path": str, "size_kb": float,
   "mime_type": str}`. `filename` is the saved name: the sanitized name, with
   the attachment ID appended when one was added. `mime_type` comes from the

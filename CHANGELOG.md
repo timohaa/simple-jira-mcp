@@ -23,8 +23,8 @@ and the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 - Sprint date validation rejects sub-minute UTC offsets and compares timestamps
   after millisecond truncation
 - Agile pagination stops on null or non-boolean `isLast`, `search_issues`
-  treats an empty `nextPageToken` as absent when deriving `is_last`, and Jira
-  error responses keep multiple `errorMessages` and sibling field errors
+  treats an empty or non-string `nextPageToken` as absent, and Jira error
+  responses keep multiple `errorMessages` and sibling field errors
 
 ## [0.11.0] - 2026-12-11
 
