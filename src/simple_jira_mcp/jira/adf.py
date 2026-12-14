@@ -11,7 +11,12 @@ BLOCK_CARD_TYPES = frozenset({"blockCard", "embedCard"})
 
 # Block nodes that yield one text block each: those whose content is purely
 # inline, and the block cards.
-LEAF_BLOCK_TYPES = frozenset({"paragraph", "heading", "codeBlock"}) | BLOCK_CARD_TYPES
+LEAF_BLOCK_TYPES = (
+    frozenset(
+        {"paragraph", "heading", "codeBlock", "taskItem", "decisionItem", "caption"}
+    )
+    | BLOCK_CARD_TYPES
+)
 
 # Leaves rendered from their attrs rather than from content.
 ATTR_LEAF_TYPES = (

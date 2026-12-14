@@ -155,6 +155,55 @@ class TestAdfToText:
         }
         assert adf_to_text(adf) == "Before\n\nAfter"
 
+    @pytest.mark.parametrize(
+        "container_type,item_type",
+        [
+            ("taskList", "taskItem"),
+            ("decisionList", "decisionItem"),
+            ("mediaSingle", "caption"),
+        ],
+    )
+    def test_inline_container_blocks_join_inline_nodes(self, container_type, item_type):
+        """Task items, decision items, and media captions hold inline nodes directly."""
+        adf = {
+            "type": "doc",
+            "version": 1,
+            "content": [
+                {
+                    "type": container_type,
+                    "content": [
+                        {
+                            "type": item_type,
+                            "content": [
+                                _text("Ask "),
+                                {
+                                    "type": "mention",
+                                    "attrs": {"id": "account-1", "text": "@User"},
+                                },
+                                _text(" about "),
+                                {
+                                    "type": "text",
+                                    "text": "prod",
+                                    "marks": [{"type": "strong"}],
+                                },
+                                _text(" by "),
+                                {"type": "date", "attrs": {"timestamp": "86400000"}},
+                                BREAK,
+                                {
+                                    "type": "inlineCard",
+                                    "attrs": {"url": "https://example.com/spec"},
+                                },
+                            ],
+                        }
+                    ],
+                }
+            ],
+        }
+        assert (
+            adf_to_text(adf)
+            == "Ask @User about prod by 1970-01-02\nhttps://example.com/spec"
+        )
+
 
 class TestTextToAdf:
     @pytest.mark.parametrize(
