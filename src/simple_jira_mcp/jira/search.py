@@ -119,7 +119,8 @@ class SearchOperation(JiraClientBase):
             for issue in object_list(data.get("issues"))
         ]
 
-        next_token = data.get("nextPageToken")
+        raw_token = data.get("nextPageToken")
+        next_token = raw_token if isinstance(raw_token, str) and raw_token else None
 
         # Use the token when isLast is absent or not a boolean, so clients
         # can fetch remaining pages.
@@ -128,7 +129,7 @@ class SearchOperation(JiraClientBase):
             is_last = next_token is None
         result: dict[str, Any] = {"issues": issues, "is_last": is_last}
 
-        if next_token:
+        if next_token is not None:
             result["next_page_token"] = next_token
 
         return result

@@ -30,8 +30,17 @@ async def test_search_follows_next_page_token(client, replay):
         ({}, True, None),
         ({"isLast": None, "nextPageToken": "token_page_2"}, False, "token_page_2"),
         ({"isLast": None, "nextPageToken": None}, True, None),
+        ({"nextPageToken": ""}, True, None),
+        ({"isLast": None, "nextPageToken": ""}, True, None),
     ],
-    ids=["absent-token", "absent-no-token", "null-token", "null-no-token"],
+    ids=[
+        "absent-token",
+        "absent-no-token",
+        "null-token",
+        "null-no-token",
+        "absent-empty-token",
+        "null-empty-token",
+    ],
 )
 async def test_search_without_boolean_is_last_falls_back_to_token(
     client, replay, body, is_last, token
