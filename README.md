@@ -137,7 +137,6 @@ Edit `~/.claude.json`:
     "jira": {
       "command": "/path/to/simple-jira-mcp/venv/bin/python",
       "args": ["-m", "simple_jira_mcp"],
-      "cwd": "/path/to/simple-jira-mcp",
       "env": {
         "JIRA_CONFIG_JSON": "[{\"id\": \"work\", \"url\": \"https://your-domain.atlassian.net\", \"email\": \"your-email@example.com\", \"token\": \"your-api-token\"}]"
       }
@@ -147,6 +146,10 @@ Edit `~/.claude.json`:
 ```
 
 Verify with `claude mcp list`.
+
+Claude Code ignores `cwd` for stdio servers, so this snippet omits it. Pass
+`output_dir` to `download_attachment`. Otherwise, downloads use the directory
+from which you started `claude`.
 
 ### Google Antigravity
 
@@ -237,12 +240,37 @@ Access via Windsurf Settings > Cascade > Plugins (MCP servers).
 
 ### VS Code with GitHub Copilot
 
-Config file: `.vscode/mcp.json` (project-level)
+For new setups, put the server under `mcpServers` in `.mcp.json` at the
+workspace root:
+
+```json
+{
+  "mcpServers": {
+    "jira": {
+      "type": "stdio",
+      "command": "/path/to/simple-jira-mcp/venv/bin/python",
+      "args": ["-m", "simple_jira_mcp"],
+      "env": {
+        "JIRA_CONFIG_JSON": "[{\"id\": \"work\", \"url\": \"https://your-domain.atlassian.net\", \"email\": \"your-email@example.com\", \"token\": \"your-api-token\"}]"
+      }
+    }
+  }
+}
+```
+
+This snippet omits `cwd`, which VS Code does not document for workspace-root
+`.mcp.json`. Pass `output_dir` to `download_attachment`. Otherwise, downloads
+use the directory from which VS Code launched the server.
+
+The older `.vscode/mcp.json` uses a top-level `servers` key. VS Code reads it
+only through its deprecated Local harness, which it will remove in February
+2027. Existing setups can keep it until then:
 
 ```json
 {
   "servers": {
     "jira": {
+      "type": "stdio",
       "command": "/path/to/simple-jira-mcp/venv/bin/python",
       "args": ["-m", "simple_jira_mcp"],
       "cwd": "/path/to/simple-jira-mcp",
