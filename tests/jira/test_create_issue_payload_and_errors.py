@@ -99,26 +99,17 @@ async def test_create_issue_invalid_issue_type_error(client, replay):
     }
 
 
-async def test_create_issue_type_error_preserves_other_field_errors(client, replay):
-    """Sibling field errors are kept alongside the issue type error."""
-    fault = httpx.Response(
-        400,
-        json={
-            "errors": {
-                "issuetype": "Specify a valid issue type",
-                "summary": "Summary is required",
-            }
-        },
-    )
-    jira = replay("create_invalid_issue_type", {0: fault})
+async def test_create_issue_type_error_hides_other_field_errors(client, replay):
+    """Jira checks the issue type first and reports no other field error with it."""
+    jira = replay("create_invalid_issue_type_and_summary")
 
-    result = await client.create_issue(replace(PARAMS, issue_type="NoSuchType"))
+    result = await client.create_issue(
+        replace(PARAMS, issue_type="NoSuchType", summary="x" * 256)
+    )
 
     assert result["error"] == {
         "code": "INVALID_ISSUE_TYPE",
-        "message": (
-            "Specify a valid issue type. Other errors: summary: Summary is required."
-        ),
+        "message": "Specify a valid issue type",
     }
     assert len(jira.requests) == 1
 

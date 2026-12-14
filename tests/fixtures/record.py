@@ -59,14 +59,23 @@ async def record_issue_scenarios(session, keys):
     keys.append(await session.create("Second recorded issue"))
     keys.append(await session.create("Issue to delete"))
 
+    rejected = CreateIssueParams(project_key=project, summary="Rejected")
+    # Jira caps summaries at 255 characters, which adds a second field error.
+    too_long = "x" * 256
     for name, params in [
-        ("create_invalid_priority", {"priority": "NoSuchPriority"}),
-        ("create_invalid_issue_type", {"issue_type": "NoSuchType"}),
+        ("create_invalid_priority", replace(rejected, priority="NoSuchPriority")),
+        ("create_invalid_issue_type", replace(rejected, issue_type="NoSuchType")),
+        (
+            "create_invalid_priority_and_summary",
+            replace(rejected, priority="NoSuchPriority", summary=too_long),
+        ),
+        (
+            "create_invalid_issue_type_and_summary",
+            replace(rejected, issue_type="NoSuchType", summary=too_long),
+        ),
     ]:
         async with session.scenario(name):
-            await client.create_issue(
-                CreateIssueParams(project_key=project, summary="Rejected", **params)
-            )
+            await client.create_issue(params)
     # In the sandbox only Task has the priority field; Bug does not.
     async with session.scenario("create_invalid_priority_type_without_priority"):
         await client.create_issue(
@@ -88,6 +97,11 @@ async def record_issue_scenarios(session, keys):
         )
     async with session.scenario("update_invalid_priority"):
         await client.update_issue(key, UpdateIssueParams(priority="NoSuchPriority"))
+    async with session.scenario("update_invalid_priority_and_duedate"):
+        await client.update_issue(
+            key,
+            UpdateIssueParams(priority="NoSuchPriority", fields={"duedate": "bad"}),
+        )
     async with session.scenario("add_comment"):
         await client.add_comment(key, "First line\nSecond line")
     async with session.scenario("get_transitions"):

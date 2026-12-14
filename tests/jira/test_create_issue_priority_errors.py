@@ -96,39 +96,50 @@ async def test_create_issue_unknown_priority_for_type_without_priority(client, r
     }
 
 
-async def test_create_issue_priority_error_without_priority(client, replay):
-    """Test create_issue keeps Jira's message when no priority was sent."""
-    fault = httpx.Response(400, json={"errors": {"priority": "Priority is required"}})
+@pytest.mark.parametrize(
+    "errors,message",
+    [
+        ({"priority": "Priority is required"}, "Priority is required"),
+        (
+            {
+                "priority": "Priority is required.",
+                "summary": "Summary can't exceed 255 characters.",
+            },
+            "Priority is required. Other errors: "
+            "summary: Summary can't exceed 255 characters.",
+        ),
+    ],
+    ids=["alone", "with-other-field-errors"],
+)
+async def test_create_issue_priority_error_without_priority(
+    client, replay, errors, message
+):
+    """Jira's message is kept, with sibling errors, when no priority was sent.
+
+    The sandbox has no project where priority is required, so the body is built.
+    """
+    fault = httpx.Response(400, json={"errors": errors})
     jira = replay("create_invalid_priority", {0: fault})
 
     result = await client.create_issue(PARAMS)
 
     assert len(jira.requests) == 1
-    assert result["error"] == {
-        "code": "INVALID_PRIORITY",
-        "message": "Priority is required",
-    }
+    assert result["error"] == {"code": "INVALID_PRIORITY", "message": message}
 
 
 async def test_create_issue_priority_error_preserves_other_field_errors(client, replay):
     """Sibling field errors are kept alongside the priority suggestion."""
-    fault = httpx.Response(
-        400,
-        json={
-            "errors": {
-                "priority": "The priority selected is invalid.",
-                "duedate": "Error parsing date",
-            }
-        },
+    jira = replay("create_invalid_priority_and_summary")
+
+    result = await client.create_issue(
+        replace(PARAMS, priority="NoSuchPriority", summary="x" * 256)
     )
-    replay("create_invalid_priority", {0: fault})
 
-    result = await client.create_issue(replace(PARAMS, priority="NoSuchPriority"))
-
+    assert len(jira.requests) == 3
     assert result["error"] == {
         "code": "INVALID_PRIORITY",
         "message": (
             f"{INVALID} Valid priorities: Highest, High, Medium, Low, Lowest. "
-            "Other errors: duedate: Error parsing date."
+            "Other errors: summary: Summary can't exceed 255 characters."
         ),
     }
