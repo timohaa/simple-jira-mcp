@@ -1,20 +1,14 @@
 """Tests for sprint listing pagination, board skipping and move batching."""
 
+import json
+from pathlib import Path
+
 import httpx
 import pytest
 
 from simple_jira_mcp.jira import agile
 
-
-def _sprint(sprint_id, state="active"):
-    return {
-        "id": sprint_id,
-        "name": f"Sprint {sprint_id}",
-        "state": state,
-        "startDate": "2026-10-01T08:00:00.000Z",
-        "endDate": "2026-10-15T08:00:00.000Z",
-        "originBoardId": 1,
-    }
+BY_BOARD = Path(__file__).parent.parent / "fixtures" / "list_sprints_by_board.json"
 
 
 RECORDED_FUTURE_SPRINTS = [
@@ -127,48 +121,50 @@ async def test_list_sprints_http_errors(client, patch_async_client, status, code
     assert result["error"]["code"] == code
 
 
-async def test_list_sprints_page_error_after_first_page(client, patch_async_client):
-    def handler(request):
-        if request.url.params["startAt"] == "0":
-            return httpx.Response(200, json={"values": [_sprint(1)], "isLast": False})
-        return httpx.Response(429, json={})
+async def test_list_sprints_page_error_after_first_page(client, replay, monkeypatch):
+    """A built 429 replaces the second recorded sprint page of board 2."""
+    monkeypatch.setattr(agile, "PAGE_SIZE", 1)
+    jira = replay("list_sprints_paged_with_kanban_boards", {4: httpx.Response(429)})
 
-    patch_async_client(httpx.MockTransport(handler))
-    result = await client.list_sprints(project_key=None, board_id=1, states=["active"])
+    result = await client.list_sprints(
+        project_key="ONE", board_id=None, states=["active", "future"]
+    )
 
+    assert len(jira.requests) == 5
     assert result["error"]["code"] == "RATE_LIMITED"
 
 
-async def test_list_sprints_stops_on_empty_page(client, patch_async_client):
-    calls = []
+async def test_list_sprints_stops_on_empty_page(client, replay):
+    """An empty page that claims more pages follow is a built fault."""
+    empty = httpx.Response(200, json={"values": [], "isLast": False})
+    jira = replay("list_sprints_by_board", {0: empty})
 
-    def handler(request):
-        calls.append(request)
-        return httpx.Response(200, json={"values": [], "isLast": False})
-
-    patch_async_client(httpx.MockTransport(handler))
-    result = await client.list_sprints(project_key=None, board_id=1, states=["active"])
+    result = await client.list_sprints(
+        project_key=None, board_id=2, states=["active", "future"]
+    )
 
     assert result == {"sprints": []}
-    assert len(calls) == 1
+    assert len(jira.requests) == 1
 
 
 @pytest.mark.parametrize("is_last", [None, 0, "", "false"])
-async def test_list_sprints_stops_on_non_boolean_is_last(
-    client, patch_async_client, is_last
-):
-    """A null or non-boolean isLast must not trigger another pagination request."""
-    calls = []
+async def test_list_sprints_stops_on_non_boolean_is_last(client, replay, is_last):
+    """A null or non-boolean isLast must not trigger another pagination request.
 
-    def handler(request):
-        calls.append(request)
-        return httpx.Response(200, json={"values": [_sprint(1)], "isLast": is_last})
+    The site always sends a boolean, so the recorded page gets a built isLast.
+    """
+    page = json.loads(BY_BOARD.read_text())[0]["response"]["body"]
+    jira = replay(
+        "list_sprints_by_board",
+        {0: httpx.Response(200, json={**page, "isLast": is_last})},
+    )
 
-    patch_async_client(httpx.MockTransport(handler))
-    result = await client.list_sprints(project_key=None, board_id=1, states=["active"])
+    result = await client.list_sprints(
+        project_key=None, board_id=2, states=["active", "future"]
+    )
 
-    assert [s["id"] for s in result["sprints"]] == [1]
-    assert len(calls) == 1
+    assert [s["id"] for s in result["sprints"]] == [3, 5]
+    assert len(jira.requests) == 1
 
 
 async def test_list_sprints_connection_error(client, patch_async_client):
