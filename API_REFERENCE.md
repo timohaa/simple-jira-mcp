@@ -378,9 +378,10 @@ Example inputs:
   `<issue_key>` subdirectory if needed. If that path already exists, the
   attachment ID is appended to the stem (`log.txt` → `log-10042.txt`) so
   same-named attachments on one issue do not overwrite each other.
-  Downloading the same attachment again overwrites its suffixed copy.
-  A symlink at the first path counts as taken. A symlink at the suffixed
-  path returns `DOWNLOAD_FAILED`, except on Windows, where it is followed.
+  Downloading the same attachment again replaces its suffixed copy atomically
+  after the download completes, keeping any prior copy if the transfer fails.
+  A symlink at the first path counts as taken. A symlink at the `<issue_key>`
+  directory or the suffixed path returns `DOWNLOAD_FAILED`.
 - Returns: `{"success": true, "filename": str, "path": str, "size_kb": float,
   "mime_type": str}`. `filename` is the saved name: the sanitized name, with
   the attachment ID appended when one was added. `mime_type` comes from the
@@ -420,8 +421,8 @@ Example inputs:
   empty. Surrounding whitespace is trimmed.
 - `url` must start with `https://` and include a host. Basic auth over plain
   HTTP would expose the API token.
-  A port and path are allowed. A malformed port, a query string or a fragment
-  is rejected.
+  A port and path are allowed. A malformed port, embedded credentials,
+  whitespace, control characters, a query string, or a fragment is rejected.
 - `id` values must be unique.
 - `timeout` is optional; see Timeouts.
 

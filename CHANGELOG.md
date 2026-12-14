@@ -9,6 +9,23 @@ and the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+### Fixed
+
+- `adf_to_text` preserves mentions, dates, Smart Links, emoji, statuses, and
+  inline formatting inside Jira `taskItem`, `decisionItem`, and media `caption`
+  blocks
+- `download_attachment` rejects a symlinked `<issue_key>` directory and writes
+  ID-suffixed overwrites via a temporary file so failed or concurrent
+  re-downloads preserve existing files
+- Config URL validation rejects control characters, whitespace, port `0`, and
+  embedded credentials at startup instead of failing on requests or exposing
+  credentials in `list_configs`
+- Sprint date validation rejects sub-minute UTC offsets and compares timestamps
+  after millisecond truncation
+- Agile pagination stops on null or non-boolean `isLast`, `search_issues`
+  treats an empty `nextPageToken` as absent when deriving `is_last`, and Jira
+  error responses keep multiple `errorMessages` and sibling field errors
+
 ## [0.11.0] - 2026-12-11
 
 ### Added
