@@ -94,17 +94,16 @@ class TestLoadConfigs:
 
 
 class TestGetConfig:
-    def test_returns_config_by_id(self, two_configs):
-        config = get_config("second")
+    @pytest.mark.parametrize(
+        "config_id,expected",
+        [("second", "second"), (None, "default")],
+        ids=["by-id", "default-when-no-id"],
+    )
+    def test_returns_config(self, two_configs, config_id, expected):
+        config = get_config(config_id)
 
         assert config is not None
-        assert config.id == "second"
-
-    def test_returns_default_when_no_id(self, two_configs):
-        config = get_config(None)
-
-        assert config is not None
-        assert config.id == "default"
+        assert config.id == expected
 
     def test_returns_none_for_unknown_id(self, mock_config):
         assert get_config("nonexistent") is None

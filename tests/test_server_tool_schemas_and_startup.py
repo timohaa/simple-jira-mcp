@@ -8,7 +8,6 @@ import pytest
 from mcp.server.mcpserver.exceptions import ToolError
 
 from simple_jira_mcp import app, server, sprint_tools, write_tools
-from simple_jira_mcp.config import reset_config_state
 from tests.server_calls import CALLS
 from tests.server_cases import (
     DESTRUCTIVE_TOOLS,
@@ -266,7 +265,7 @@ async def test_main_exits_without_config(monkeypatch):
     assert exc_info.value.code == 1
 
 
-@pytest.mark.usefixtures("restore_root_logging")
+@pytest.mark.usefixtures("restore_root_logging", "clean_config")
 async def test_main_runs_stdio_with_stderr_logging(monkeypatch, capsys):
     monkeypatch.setenv(
         "JIRA_CONFIG_JSON",
@@ -277,10 +276,7 @@ async def test_main_runs_stdio_with_stderr_logging(monkeypatch, capsys):
     run_stdio = AsyncMock()
     monkeypatch.setattr(server.mcp, "run_stdio_async", run_stdio)
 
-    try:
-        await server.main()
-    finally:
-        reset_config_state()
+    await server.main()
 
     run_stdio.assert_awaited_once()
     captured = capsys.readouterr()

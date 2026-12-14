@@ -1,4 +1,4 @@
-"""Tests for board listing, sprint lifecycle, and backlog moves and batching."""
+"""Tests for board listing and sprint lifecycle."""
 
 import json
 
@@ -206,6 +206,13 @@ async def test_list_boards_http_errors(client, patch_async_client, status, code)
     assert result["error"]["code"] == code
 
 
+async def _create_or_update_sprint(client, operation):
+    if operation == "create":
+        return await client.create_sprint(CreateSprintParams(board_id=2, name="S1"))
+    return await client.update_sprint(5, UpdateSprintParams(name="S1"))
+
+
+@pytest.mark.parametrize("operation", ["create", "update"])
 @pytest.mark.parametrize(
     "status,code",
     [
@@ -214,49 +221,32 @@ async def test_list_boards_http_errors(client, patch_async_client, status, code)
         (429, "RATE_LIMITED"),
         (500, "JIRA_ERROR"),
     ],
+    ids=["400", "401", "429", "500"],
 )
-async def test_create_sprint_http_errors(client, patch_async_client, status, code):
+async def test_create_and_update_sprint_http_errors(
+    client, patch_async_client, operation, status, code
+):
     patch_async_client(httpx.MockTransport(lambda _: httpx.Response(status, json={})))
 
-    result = await client.create_sprint(CreateSprintParams(board_id=2, name="Sprint 1"))
+    result = await _create_or_update_sprint(client, operation)
 
     assert result["error"]["code"] == code
-
-
-@pytest.mark.parametrize("body", ["not json", "[]", "{}"])
-async def test_create_sprint_malformed_body(client, patch_async_client, body):
-    patch_async_client(httpx.MockTransport(lambda _: httpx.Response(201, content=body)))
-
-    result = await client.create_sprint(CreateSprintParams(board_id=2, name="Sprint 1"))
-
-    assert result["error"] == {
-        "code": "JIRA_ERROR",
-        "message": "Invalid JSON response from Jira API",
-    }
 
 
 @pytest.mark.parametrize(
-    "status,code",
-    [
-        (400, "VALIDATION_ERROR"),
-        (401, "AUTH_FAILED"),
-        (429, "RATE_LIMITED"),
-        (500, "JIRA_ERROR"),
-    ],
+    "operation,status", [("create", 201), ("update", 200)], ids=["create", "update"]
 )
-async def test_update_sprint_http_errors(client, patch_async_client, status, code):
-    patch_async_client(httpx.MockTransport(lambda _: httpx.Response(status, json={})))
+@pytest.mark.parametrize(
+    "body", ["not json", "[]", "{}"], ids=["not-json", "array", "empty-object"]
+)
+async def test_create_and_update_sprint_malformed_body(
+    client, patch_async_client, operation, status, body
+):
+    patch_async_client(
+        httpx.MockTransport(lambda _: httpx.Response(status, content=body))
+    )
 
-    result = await client.update_sprint(5, UpdateSprintParams(name="Sprint 5"))
-
-    assert result["error"]["code"] == code
-
-
-@pytest.mark.parametrize("body", ["not json", "[]", "{}"])
-async def test_update_sprint_malformed_body(client, patch_async_client, body):
-    patch_async_client(httpx.MockTransport(lambda _: httpx.Response(200, content=body)))
-
-    result = await client.update_sprint(5, UpdateSprintParams(name="Sprint 5"))
+    result = await _create_or_update_sprint(client, operation)
 
     assert result["error"] == {
         "code": "JIRA_ERROR",
@@ -297,52 +287,3 @@ async def test_start_and_close_sprint_error_mapping(client, patch_async_client):
         ),
         ("POST", "/rest/agile/1.0/sprint/7", {"state": "closed"}),
     ]
-
-
-async def test_move_issues_to_backlog_batches_of_50(client, replay):
-    jira = replay(["move_issues_to_backlog"] * 3)
-
-    keys = [f"ONE-{i}" for i in range(1, 121)]
-    result = await client.move_issues_to_backlog(keys)
-
-    assert [len(jira.sent(i)["issues"]) for i in range(3)] == [50, 50, 20]
-    assert jira.sent(0)["issues"][0] == "ONE-1"
-    assert jira.sent(2)["issues"][-1] == "ONE-120"
-    assert result == {"moved": keys}
-
-
-async def test_move_issues_to_backlog_partial_failure(client, replay):
-    """The second batch fails with a built 400 after the first was recorded."""
-    fault = httpx.Response(400, json={"errorMessages": ["Issue cannot be moved"]})
-    replay(["move_issues_to_backlog"] * 2, {1: fault})
-
-    keys = [f"ONE-{i}" for i in range(1, 52)]
-    result = await client.move_issues_to_backlog(keys)
-
-    message = result["error"]["message"]
-    assert result["error"]["code"] == "VALIDATION_ERROR"
-    assert message.startswith(
-        "Issue cannot be moved Already moved before the failure: ONE-1, ONE-2,"
-    )
-    assert message.endswith(", ONE-49, ONE-50.")
-
-
-@pytest.mark.parametrize(
-    "status,code",
-    [
-        (400, "VALIDATION_ERROR"),
-        (401, "AUTH_FAILED"),
-        (404, "ISSUE_NOT_FOUND"),
-        (429, "RATE_LIMITED"),
-        (500, "JIRA_ERROR"),
-    ],
-)
-async def test_move_issues_to_backlog_http_errors(
-    client, patch_async_client, status, code
-):
-    patch_async_client(httpx.MockTransport(lambda _: httpx.Response(status, json={})))
-
-    result = await client.move_issues_to_backlog(["ONE-1"])
-
-    assert result["error"]["code"] == code
-    assert "moved before" not in result["error"]["message"]

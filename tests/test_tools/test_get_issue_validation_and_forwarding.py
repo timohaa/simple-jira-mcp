@@ -1,20 +1,8 @@
 """Tests for get_issue tool validation, config selection and forwarding."""
 
-from unittest.mock import AsyncMock, patch
-
 import pytest
 
 from simple_jira_mcp.tools.issue import get_issue
-
-
-@pytest.fixture
-def client_get_issue():
-    """Replace JiraClient.get_issue with a mock."""
-    with patch(
-        "simple_jira_mcp.jira.client.JiraClient.get_issue", new_callable=AsyncMock
-    ) as method:
-        method.return_value = {"key": "ONE-123"}
-        yield method
 
 
 class TestGetIssueValidation:
@@ -31,15 +19,17 @@ class TestGetIssueValidation:
         ids=["empty", "whitespace", "bad-format"],
     )
     async def test_invalid_issue_key_returns_error(
-        self, mock_config, client_get_issue, issue_key, message
+        self, client_method, issue_key, message
     ):
+        method = client_method("get_issue")
+
         result = await get_issue(issue_key)
 
         assert result == {
             "isError": True,
             "error": {"code": "VALIDATION_ERROR", "message": message},
         }
-        client_get_issue.assert_not_awaited()
+        method.assert_not_awaited()
 
     @pytest.mark.parametrize(
         "config_id,fixture_name",
@@ -66,11 +56,14 @@ class TestGetIssueForwarding:
         ids=["defaults", "no-comments", "no-attachments"],
     )
     async def test_forwards_normalized_key_and_flags(
-        self, mock_config, client_get_issue, kwargs, comments, attachments
+        self, client_method, kwargs, comments, attachments
     ):
+        method = client_method("get_issue")
+
         result = await get_issue(" one-123 ", **kwargs)
 
-        assert result == {"key": "ONE-123"}
-        client_get_issue.assert_awaited_once_with(
+        assert result == {"success": True}
+        assert [config.id for config in method.configs] == ["default"]
+        method.assert_awaited_once_with(
             "ONE-123", include_comments=comments, include_attachments=attachments
         )

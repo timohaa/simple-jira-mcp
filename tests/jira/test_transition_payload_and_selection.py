@@ -28,11 +28,24 @@ async def test_get_transitions(client, patch_async_client, workflow_transitions)
                 "id": "31",
                 "name": "Finish work",
                 "status": "Done",
-                "fields": workflow_transitions[1]["fields"],
+                "fields": {
+                    "comment": {"name": "Comment", "operations": ["add"]},
+                    "resolution": {
+                        "name": "Resolution",
+                        "required": False,
+                        "operations": ["set"],
+                        "allowedValues": [{"id": "1", "name": "Fixed"}],
+                    },
+                    "customfield_10001": {
+                        "name": "Completion note",
+                        "required": True,
+                        "schema": {"type": "string"},
+                        "operations": ["set"],
+                    },
+                },
             },
         ]
     }
-    assert result["transitions"][1]["fields"]["customfield_10001"]["required"] is True
 
 
 @pytest.mark.parametrize("transition", ["31", "finish WORK", "dOnE", " Done "])
