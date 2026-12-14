@@ -259,8 +259,14 @@ async def test_failed_open_preserves_existing_target(
         target.mkdir()
     else:
         target.write_bytes(b"original")
-        open_file = AsyncMock(side_effect=PermissionError("read only"))
-        monkeypatch.setattr(anyio, "open_file", open_file)
+        real_open = anyio.Path.open
+
+        async def fail_temp_open(path, mode="r", *args, **kwargs):
+            if path.name.endswith(".part"):
+                raise PermissionError("read only")
+            return await real_open(path, mode, *args, **kwargs)
+
+        monkeypatch.setattr(anyio.Path, "open", fail_temp_open)
 
     unlink = AsyncMock(side_effect=OSError("cleanup masked the open error"))
     if directory:
@@ -272,9 +278,101 @@ async def test_failed_open_preserves_existing_target(
         assert target.is_dir()
         unlink.assert_not_awaited()
     else:
-        assert open_file.await_args.args[0] == target
         assert target.read_bytes() == b"original"
         assert result["error"]["message"] == "File write failed: read only"
+
+
+async def test_download_refuses_symlink_issue_directory(client, replay, tmp_path):
+    """A symlink at <output_dir>/<issue_key> is refused instead of followed."""
+    replay("download_attachment")
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    out_dir = tmp_path / "out"
+    out_dir.mkdir()
+    (out_dir / "ONE-1").symlink_to(outside)
+
+    result = await client.download_attachment("10007", out_dir, "ONE-1", "notes.txt")
+
+    assert result["error"]["code"] == "DOWNLOAD_FAILED"
+    assert list(outside.iterdir()) == []
+
+
+async def test_interrupted_redownload_preserves_existing_suffixed_file(
+    client, patch_async_client, tmp_path
+):
+    """A mid-stream failure while updating a suffixed copy keeps the previous copy."""
+
+    class BrokenStream(httpx.AsyncByteStream):
+        async def __aiter__(self):
+            yield b"partial"
+            raise httpx.ReadError("connection dropped")
+
+    issue_dir = tmp_path / "ONE-1"
+    issue_dir.mkdir()
+    (issue_dir / "notes.txt").write_bytes(b"first")
+    existing = issue_dir / "notes-10007.txt"
+    existing.write_bytes(b"previous-good-content")
+
+    patch_async_client(
+        httpx.MockTransport(lambda _: httpx.Response(200, stream=BrokenStream()))
+    )
+
+    result = await client.download_attachment("10007", tmp_path, "ONE-1", "notes.txt")
+
+    assert result["error"]["code"] == "DOWNLOAD_FAILED"
+    assert existing.read_bytes() == b"previous-good-content"
+    assert sorted(p.name for p in issue_dir.iterdir()) == [
+        "notes-10007.txt",
+        "notes.txt",
+    ]
+
+
+async def test_parallel_redownloads_of_same_attachment_do_not_corrupt(
+    client, patch_async_client, tmp_path
+):
+    """Concurrent writes to the same ID-suffixed path do not interleave chunks."""
+    issue_dir = tmp_path / "ONE-1"
+    issue_dir.mkdir()
+    (issue_dir / "log.txt").write_bytes(b"other")
+
+    both_started = anyio.Event()
+    started = 0
+
+    class TwoChunkStream(httpx.AsyncByteStream):
+        def __init__(self, fill: bytes) -> None:
+            self._fill = fill
+
+        async def __aiter__(self):
+            nonlocal started
+            yield self._fill * 1024
+            started += 1
+            if started == 2:
+                both_started.set()
+            await both_started.wait()
+            yield self._fill * 1024
+
+    payloads = iter([b"A", b"B"])
+    patch_async_client(
+        httpx.MockTransport(
+            lambda _: httpx.Response(200, stream=TwoChunkStream(next(payloads)))
+        )
+    )
+
+    results = []
+
+    async def download() -> None:
+        results.append(
+            await client.download_attachment("111", tmp_path, "ONE-1", "log.txt")
+        )
+
+    async with anyio.create_task_group() as group:
+        group.start_soon(download)
+        group.start_soon(download)
+
+    assert all(r.get("success") is True for r in results)
+    saved = (issue_dir / "log-111.txt").read_bytes()
+    assert saved in (b"A" * 2048, b"B" * 2048)
+    assert sorted(p.name for p in issue_dir.iterdir()) == ["log-111.txt", "log.txt"]
 
 
 async def test_cancelled_download_removes_partial_file(

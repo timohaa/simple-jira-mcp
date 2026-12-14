@@ -1,7 +1,7 @@
 """Jira attachment download operation implementation."""
 
 import logging
-import os
+import secrets
 from pathlib import Path
 from typing import Any
 
@@ -28,13 +28,26 @@ from simple_jira_mcp.utils.validation import sanitize_filename
 
 logger = logging.getLogger(__name__)
 
-# Absent on Windows, where the flag adds nothing.
-_NOFOLLOW = getattr(os, "O_NOFOLLOW", 0)
+
+async def _ensure_issue_dir(issue_dir: anyio.Path) -> None:
+    """Create the issue subdirectory, refusing a symlink or non-directory."""
+    await issue_dir.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        await issue_dir.mkdir()
+    except FileExistsError:
+        if await issue_dir.is_symlink() or not await issue_dir.is_dir():
+            msg = f"Issue directory is not a regular directory: '{issue_dir}'"
+            raise OSError(msg) from None
 
 
-def _open_without_following(path: str, flags: int) -> int:
-    """Open path, failing instead of following a symlink in its last component."""
-    return os.open(path, flags | _NOFOLLOW, 0o666)
+async def _reject_unsafe_target(target: anyio.Path) -> None:
+    """Refuse to overwrite a symlink or directory at the target path."""
+    if await target.is_symlink():
+        msg = f"Refusing to overwrite symlink: '{target}'"
+        raise OSError(msg)
+    if await target.is_dir():
+        msg = f"Target path is a directory: '{target}'"
+        raise IsADirectoryError(msg)
 
 
 class AttachmentOperation(JiraClientBase):
@@ -52,8 +65,9 @@ class AttachmentOperation(JiraClientBase):
         The file is saved as `<output_dir>/<issue_key>/<filename>`. If that
         path is taken, the attachment ID is appended to the stem so that
         same-named attachments on one issue do not overwrite each other.
-        The path is claimed by creating it exclusively, so parallel downloads
-        cannot both take it. A symlink at either path is never written through.
+        The first path is claimed exclusively, and fallback writes stream to a
+        temporary file before replacing the target. Symlinks at the issue
+        directory or target paths are never written through.
 
         Args:
             attachment_id: The attachment ID.
@@ -73,23 +87,10 @@ class AttachmentOperation(JiraClientBase):
                 if status_error:
                     return status_error
 
-                await target.parent.mkdir(parents=True, exist_ok=True)
-                try:
-                    file = await target.open("xb")
-                except FileExistsError:
-                    target = target.with_name(
-                        f"{target.stem}-{attachment_id}{target.suffix}"
-                    )
-                    file = await anyio.open_file(
-                        target, "wb", opener=_open_without_following
-                    )
-                logger.info(
-                    "Downloading attachment %s for issue %s to %s",
-                    attachment_id,
-                    issue_key,
-                    target,
+                await _ensure_issue_dir(target.parent)
+                target, size_bytes = await self._save_response(
+                    response, target, attachment_id, issue_key
                 )
-                size_bytes = await self._write_stream(response, file, target)
                 content_type = response.headers.get(
                     "content-type", "application/octet-stream"
                 )
@@ -107,6 +108,41 @@ class AttachmentOperation(JiraClientBase):
             "size_kb": round(size_bytes / 1024, 2),
             "mime_type": content_type,
         }
+
+    async def _save_response(
+        self,
+        response: httpx.Response,
+        target: anyio.Path,
+        attachment_id: str,
+        issue_key: str,
+    ) -> tuple[anyio.Path, int]:
+        """Claim a target path and stream the response body to disk."""
+        temp: anyio.Path | None = None
+        try:
+            file = await target.open("xb")
+        except FileExistsError:
+            target = target.with_name(f"{target.stem}-{attachment_id}{target.suffix}")
+            await _reject_unsafe_target(target)
+            temp = target.with_name(f".{target.name}.{secrets.token_hex(8)}.part")
+            file = await temp.open("xb")
+
+        logger.info(
+            "Downloading attachment %s for issue %s to %s",
+            attachment_id,
+            issue_key,
+            target,
+        )
+        destination = temp or target
+        size_bytes = await self._write_stream(response, file, destination)
+        if temp is not None:
+            try:
+                await _reject_unsafe_target(target)
+                await temp.replace(target)
+            except BaseException:
+                with anyio.CancelScope(shield=True):
+                    await temp.unlink(missing_ok=True)
+                raise
+        return target, size_bytes
 
     @staticmethod
     async def _write_stream(
