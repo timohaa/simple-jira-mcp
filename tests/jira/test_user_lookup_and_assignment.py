@@ -130,16 +130,6 @@ async def test_get_current_user_tolerates_non_standard_field_types(
     }
 
 
-async def test_get_current_user_connection_error(client, patch_async_client):
-    def handler(_):
-        raise httpx.ConnectError("boom")
-
-    patch_async_client(httpx.MockTransport(handler))
-    result = await client.get_current_user()
-
-    assert result["error"] == {"code": "JIRA_ERROR", "message": "Request failed: boom"}
-
-
 @pytest.mark.parametrize(
     "kwargs,status,code",
     [
@@ -192,11 +182,19 @@ async def test_assign_issue_http_errors(client, patch_async_client, status, code
     assert result["error"]["code"] == code
 
 
-async def test_assign_issue_connection_error(client, patch_async_client):
+@pytest.mark.parametrize(
+    "call",
+    [
+        lambda client: client.get_current_user(),
+        lambda client: client.assign_issue("ONE-1", None),
+    ],
+    ids=["get_current_user", "assign_issue"],
+)
+async def test_connection_error_is_jira_error(client, patch_async_client, call):
     def handler(_):
         raise httpx.ConnectError("boom")
 
     patch_async_client(httpx.MockTransport(handler))
-    result = await client.assign_issue("ONE-1", None)
+    result = await call(client)
 
     assert result["error"] == {"code": "JIRA_ERROR", "message": "Request failed: boom"}
