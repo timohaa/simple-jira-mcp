@@ -33,8 +33,9 @@ apply here.
 - Pass `--only <scenario> ...` to write just the named fixtures. Every
   scenario still runs, but the other files keep their IDs and timestamps.
 - Board and sprint listings are recorded too, in
-  `tests/fixtures/board_scenarios.py`. The recorder creates two kanban boards in the project and a business
-  project `MCPNB`, which has no boards. It deletes them after recording.
+  `tests/fixtures/board_scenarios.py`. The recorder creates two kanban boards
+  in the project and a business project `MCPNB`, which has no boards. It
+  deletes them after recording.
   Paged listings are recorded with `agile.PAGE_SIZE` set to 1, so their
   tests set it to 1 as well.
 - Rejected sprint transitions are recorded as well: closing a future sprint
