@@ -1,10 +1,17 @@
 """Registration of the MCP tools that change Jira or local files."""
 
-from mcp.server.mcpserver import MCPServer
+from mcp.server.mcpserver.tools import Tool
 from mcp.types import CallToolResult
 
 from simple_jira_mcp import schemas
-from simple_jira_mcp.app import DESTRUCTIVE, WRITE, log_call, tool_result
+from simple_jira_mcp.app import (
+    DESTRUCTIVE,
+    OVERWRITE,
+    WRITE,
+    log_call,
+    strict_tool,
+    tool_result,
+)
 from simple_jira_mcp.tools.attachment import download_attachment as _download_attachment
 from simple_jira_mcp.tools.create import create_issue as _create_issue
 from simple_jira_mcp.tools.edit import assign_issue as _assign_issue
@@ -151,15 +158,15 @@ async def download_attachment(
     )
 
 
-def register_write_tools(server: MCPServer[None]) -> None:
-    """Register the tools that change Jira issues or local files on the server."""
-    server.add_tool(
+# Tools that change Jira issues or local files.
+WRITE_TOOLS: list[Tool] = [
+    strict_tool(
         create_issue,
         title="Create Jira issue",
         description="Create a Jira issue. Returns issue key and URL.",
         annotations=WRITE,
-    )
-    server.add_tool(
+    ),
+    strict_tool(
         update_issue,
         title="Update Jira issue",
         description=(
@@ -169,8 +176,8 @@ def register_write_tools(server: MCPServer[None]) -> None:
             "Returns the updated field IDs. To change status, use transition_issue."
         ),
         annotations=DESTRUCTIVE,
-    )
-    server.add_tool(
+    ),
+    strict_tool(
         assign_issue,
         title="Assign Jira issue",
         description=(
@@ -179,8 +186,8 @@ def register_write_tools(server: MCPServer[None]) -> None:
             "search_assignable_users or get_current_user."
         ),
         annotations=DESTRUCTIVE,
-    )
-    server.add_tool(
+    ),
+    strict_tool(
         delete_issue,
         title="Delete Jira issue",
         description=(
@@ -188,8 +195,8 @@ def register_write_tools(server: MCPServer[None]) -> None:
             "subtasks is only deleted when delete_subtasks is true."
         ),
         annotations=DESTRUCTIVE,
-    )
-    server.add_tool(
+    ),
+    strict_tool(
         transition_issue,
         title="Transition Jira issue",
         description=(
@@ -201,17 +208,18 @@ def register_write_tools(server: MCPServer[None]) -> None:
             "and resolutiondate. Jira sets resolutiondate itself. The API cannot edit "
             "it. Record the actual completion date in the comment."
         ),
-        annotations=WRITE,
-    )
-    server.add_tool(
+        annotations=OVERWRITE,
+    ),
+    strict_tool(
         add_comment,
         title="Add Jira comment",
         description="Add a plain-text comment to a Jira issue. Returns ID and created.",
         annotations=WRITE,
-    )
-    server.add_tool(
+    ),
+    strict_tool(
         download_attachment,
         title="Download Jira attachment",
         description="Download an attachment from a Jira issue to a local file.",
         annotations=WRITE,
-    )
+    ),
+]

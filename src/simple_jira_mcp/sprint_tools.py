@@ -1,10 +1,10 @@
 """Registration of the Agile sprint and backlog write tools."""
 
-from mcp.server.mcpserver import MCPServer
+from mcp.server.mcpserver.tools import Tool
 from mcp.types import CallToolResult
 
 from simple_jira_mcp import schemas
-from simple_jira_mcp.app import DESTRUCTIVE, WRITE, log_call, tool_result
+from simple_jira_mcp.app import DESTRUCTIVE, WRITE, log_call, strict_tool, tool_result
 from simple_jira_mcp.tools.sprint import close_sprint as _close_sprint
 from simple_jira_mcp.tools.sprint import create_sprint as _create_sprint
 from simple_jira_mcp.tools.sprint import (
@@ -111,9 +111,9 @@ async def move_issues_to_backlog(
     return tool_result(await _move_issues_to_backlog(issue_keys, config_id=config_id))
 
 
-def register_sprint_tools(server: MCPServer[None]) -> None:
-    """Register Agile sprint and backlog write tools on the server."""
-    server.add_tool(
+# The Agile sprint and backlog write tools.
+SPRINT_TOOLS: list[Tool] = [
+    strict_tool(
         create_sprint,
         title="Create Jira sprint",
         description=(
@@ -121,8 +121,8 @@ def register_sprint_tools(server: MCPServer[None]) -> None:
             "from list_boards. Dates must be ISO 8601 datetimes with timezone."
         ),
         annotations=WRITE,
-    )
-    server.add_tool(
+    ),
+    strict_tool(
         update_sprint,
         title="Update Jira sprint",
         description=(
@@ -130,8 +130,8 @@ def register_sprint_tools(server: MCPServer[None]) -> None:
             "unchanged. Closed sprints only allow name and goal updates."
         ),
         annotations=DESTRUCTIVE,
-    )
-    server.add_tool(
+    ),
+    strict_tool(
         start_sprint,
         title="Start Jira sprint",
         description=(
@@ -139,8 +139,8 @@ def register_sprint_tools(server: MCPServer[None]) -> None:
             "set on the sprint or passed here as ISO 8601 datetimes with timezone."
         ),
         annotations=WRITE,
-    )
-    server.add_tool(
+    ),
+    strict_tool(
         close_sprint,
         title="Close Jira sprint",
         description=(
@@ -148,22 +148,23 @@ def register_sprint_tools(server: MCPServer[None]) -> None:
             "issues to the backlog. Closed sprints cannot be reopened."
         ),
         annotations=DESTRUCTIVE,
-    )
-    server.add_tool(
+    ),
+    strict_tool(
         move_issues_to_sprint,
         title="Move Jira issues to sprint",
         description=(
             "Move issues into a sprint (Agile API), in batches of 50. Get the sprint "
             "ID from list_sprints. Returns the sprint ID and the moved issue keys."
         ),
-        annotations=WRITE,
-    )
-    server.add_tool(
+        annotations=DESTRUCTIVE,
+    ),
+    strict_tool(
         move_issues_to_backlog,
         title="Move Jira issues to backlog",
         description=(
             "Move issues out of future or active sprints back to the backlog "
             "(Agile API), in batches of 50. Returns the moved issue keys."
         ),
-        annotations=WRITE,
-    )
+        annotations=DESTRUCTIVE,
+    ),
+]

@@ -381,9 +381,14 @@ DESTRUCTIVE_TOOLS = {
     "update_issue",
     "assign_issue",
     "delete_issue",
+    "transition_issue",
     "update_sprint",
     "close_sprint",
+    "move_issues_to_sprint",
+    "move_issues_to_backlog",
 }
+# Destructive tools whose repeat call can change more: another transition may run.
+NON_IDEMPOTENT_DESTRUCTIVE_TOOLS = {"transition_issue"}
 SPRINT_WRITE_TOOLS = {
     "create_sprint",
     "update_sprint",

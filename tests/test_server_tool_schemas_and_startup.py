@@ -12,6 +12,7 @@ from simple_jira_mcp.config import reset_config_state
 from tests.server_cases import (
     CALLS,
     DESTRUCTIVE_TOOLS,
+    NON_IDEMPOTENT_DESTRUCTIVE_TOOLS,
     READ_ONLY_TOOLS,
     SCHEMAS,
     SPRINT_WRITE_TOOLS,
@@ -26,6 +27,7 @@ async def test_tool_schemas():
         assert set(schema["properties"]) == properties
         assert set(schema.get("required", [])) == required
         assert all("description" in prop for prop in schema["properties"].values())
+        assert schema["additionalProperties"] is False
         assert tools[name].title
 
 
@@ -36,7 +38,10 @@ async def test_tool_annotations():
         if not read_only:
             destructive = tool.name in DESTRUCTIVE_TOOLS
             assert tool.annotations.destructive_hint is destructive
-            assert tool.annotations.idempotent_hint is destructive
+            idempotent = destructive and (
+                tool.name not in NON_IDEMPOTENT_DESTRUCTIVE_TOOLS
+            )
+            assert tool.annotations.idempotent_hint is idempotent
         assert tool.annotations.open_world_hint is (tool.name != "list_configs")
 
 
@@ -172,6 +177,33 @@ async def test_schema_violations_are_rejected(
     method.assert_not_awaited()
 
 
+def _tool_module(tool_name):
+    if tool_name in READ_ONLY_TOOLS:
+        return server
+    if tool_name in SPRINT_WRITE_TOOLS:
+        return sprint_tools
+    return write_tools
+
+
+# One valid call per tool, so only the unknown argument can cause the rejection.
+VALID_CALLS = {name: arguments for name, arguments, _, _ in reversed(CALLS)}
+
+
+@pytest.mark.parametrize("tool_name", sorted(SCHEMAS))
+async def test_unknown_arguments_are_rejected(monkeypatch, tool_name):
+    method = AsyncMock(return_value={"status": "Done"})
+    monkeypatch.setattr(_tool_module(tool_name), f"_{tool_name}", method)
+    arguments = VALID_CALLS[tool_name]
+    await server.mcp.call_tool(tool_name, arguments)
+    method.assert_awaited_once()
+    method.reset_mock()
+
+    with pytest.raises(ToolError, match="max_results"):
+        await server.mcp.call_tool(tool_name, {**arguments, "max_results": 5})
+
+    method.assert_not_awaited()
+
+
 def test_server_instructions():
     assert "list_configs" in server.mcp.instructions
 
@@ -195,13 +227,7 @@ async def test_mcp_calls(
         else {"status": "Done"}
     )
     method = AsyncMock(return_value=response)
-    if tool_name in READ_ONLY_TOOLS:
-        module = server
-    elif tool_name in SPRINT_WRITE_TOOLS:
-        module = sprint_tools
-    else:
-        module = write_tools
-    monkeypatch.setattr(module, f"_{tool_name}", method)
+    monkeypatch.setattr(_tool_module(tool_name), f"_{tool_name}", method)
 
     result = await server.mcp.call_tool(tool_name, arguments)
 
@@ -216,7 +242,7 @@ async def test_lifespan_closes_pooled_clients(monkeypatch):
     close = AsyncMock()
     monkeypatch.setattr(app, "close_clients", close)
 
-    async with app._lifespan(app.mcp):
+    async with app.lifespan(server.mcp):
         close.assert_not_awaited()
 
     close.assert_awaited_once()

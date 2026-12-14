@@ -1,13 +1,15 @@
-"""The MCP server instance and the helpers shared by tool registrations."""
+"""Server settings and the helpers shared by tool registrations."""
 
 import json
 import logging
-from collections.abc import AsyncGenerator
+from collections.abc import AsyncGenerator, Callable
 from contextlib import asynccontextmanager
-from importlib.metadata import version
+from typing import Any
 
 from mcp.server.mcpserver import MCPServer
+from mcp.server.mcpserver.tools import Tool
 from mcp.types import CallToolResult, TextContent, ToolAnnotations
+from pydantic import BaseModel, ConfigDict, create_model
 
 from simple_jira_mcp.jira.client import close_clients
 from simple_jira_mcp.utils.errors import ToolResult
@@ -38,10 +40,18 @@ DESTRUCTIVE = ToolAnnotations(
     idempotent_hint=True,
     open_world_hint=True,
 )
+# Overwrites existing data; repeating the call can change more, such as running
+# another workflow transition or posting its comment again.
+OVERWRITE = ToolAnnotations(
+    read_only_hint=False,
+    destructive_hint=True,
+    idempotent_hint=False,
+    open_world_hint=True,
+)
 
 
 @asynccontextmanager
-async def _lifespan(_: MCPServer[None]) -> AsyncGenerator[None]:
+async def lifespan(_: MCPServer[None]) -> AsyncGenerator[None]:
     """Close pooled Jira HTTP connections on shutdown."""
     try:
         yield
@@ -49,12 +59,37 @@ async def _lifespan(_: MCPServer[None]) -> AsyncGenerator[None]:
         await close_clients()
 
 
-mcp = MCPServer(
-    name="jira",
-    version=version("simple-jira-mcp"),
-    instructions=INSTRUCTIONS,
-    lifespan=_lifespan,
-)
+class _ForbidExtra(BaseModel):
+    """Mixin config that rejects arguments the tool does not declare."""
+
+    model_config = ConfigDict(extra="forbid")
+
+
+def strict_tool(
+    fn: Callable[..., Any],
+    *,
+    title: str,
+    description: str,
+    annotations: ToolAnnotations,
+) -> Tool:
+    """Build a tool whose schema and validation reject undeclared arguments.
+
+    The SDK ignores unknown arguments by default, so a misspelt optional
+    argument would silently fall back to its default.
+    """
+    tool = Tool.from_function(
+        fn, title=title, description=description, annotations=annotations
+    )
+    arg_model = tool.fn_metadata.arg_model
+    strict_model = create_model(arg_model.__name__, __base__=(arg_model, _ForbidExtra))
+    return tool.model_copy(
+        update={
+            "parameters": strict_model.model_json_schema(by_alias=True),
+            "fn_metadata": tool.fn_metadata.model_copy(
+                update={"arg_model": strict_model}
+            ),
+        }
+    )
 
 
 def log_call(tool: str, **context: str | None) -> None:
