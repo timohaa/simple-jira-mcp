@@ -1,10 +1,7 @@
 """Tests for issue workflow tool validation and config selection."""
 
-from unittest.mock import AsyncMock
-
 import pytest
 
-from simple_jira_mcp.jira.client import JiraClient
 from simple_jira_mcp.tools import workflow
 
 TOOL_ARGUMENTS = [
@@ -73,9 +70,8 @@ async def test_config_and_key_normalization(
         ({"resolution": "  "}, "Resolution must not be empty"),
     ],
 )
-async def test_transition_input_validation(two_configs, monkeypatch, kwargs, message):
-    method = AsyncMock()
-    monkeypatch.setattr(JiraClient, "transition_issue", method)
+async def test_transition_input_validation(client_method, kwargs, message):
+    method = client_method("transition_issue")
     result = await workflow.transition_issue(
         "ONE-123", **{"transition": "Done", **kwargs}
     )
@@ -86,19 +82,18 @@ async def test_transition_input_validation(two_configs, monkeypatch, kwargs, mes
 
 
 @pytest.mark.parametrize("body", ["", "   ", "\n\n"])
-async def test_comment_body_required(two_configs, monkeypatch, body):
-    method = AsyncMock()
-    monkeypatch.setattr(JiraClient, "add_comment", method)
+async def test_comment_body_required(client_method, body):
+    method = client_method("add_comment")
     result = await workflow.add_comment("ONE-123", body)
 
     assert result["error"]["code"] == "VALIDATION_ERROR"
     method.assert_not_awaited()
 
 
-async def test_transition_forwards_options(two_configs, monkeypatch):
+async def test_transition_forwards_options(client_method):
     response = {"key": "ONE-123", "status": "Done", "resolution": "Fixed"}
-    method = AsyncMock(return_value=response)
-    monkeypatch.setattr(JiraClient, "transition_issue", method)
+    method = client_method("transition_issue")
+    method.return_value = response
     result = await workflow.transition_issue(
         "ONE-123", "Done", "Completed on 2026-09-30", "Fixed", {"customfield_1": "Done"}
     )

@@ -3,11 +3,8 @@
 Also holds the checks every sprint tool shares: boolean IDs and missing configs.
 """
 
-from unittest.mock import AsyncMock
-
 import pytest
 
-from simple_jira_mcp.jira.client import JiraClient
 from simple_jira_mcp.tools import sprint
 from tests.test_tools.sprint_errors import (
     POSITIVE_BOARD,
@@ -151,32 +148,23 @@ async def test_unknown_config(two_configs):
     "config_id,used_config", [(None, "default"), ("second", "second")]
 )
 async def test_list_sprints_normalizes_and_forwards(
-    two_configs, monkeypatch, config_id, used_config
+    client_method, config_id, used_config
 ):
-    calls = []
-
-    async def list_sprints(self, **kwargs):
-        calls.append((self.config.id, kwargs))
-        return {"sprints": []}
-
-    monkeypatch.setattr(JiraClient, "list_sprints", list_sprints)
+    method = client_method("list_sprints")
 
     result = await sprint.list_sprints(
         project_key=" one ", state="Active, future,active", config_id=config_id
     )
 
-    assert result == {"sprints": []}
-    assert calls == [
-        (
-            used_config,
-            {"project_key": "ONE", "board_id": None, "states": ["active", "future"]},
-        )
-    ]
+    assert result == {"success": True}
+    assert [config.id for config in method.configs] == [used_config]
+    method.assert_awaited_once_with(
+        project_key="ONE", board_id=None, states=["active", "future"]
+    )
 
 
-async def test_list_sprints_board_id_wins_over_project(two_configs, monkeypatch):
-    method = AsyncMock(return_value={"sprints": []})
-    monkeypatch.setattr(JiraClient, "list_sprints", method)
+async def test_list_sprints_board_id_wins_over_project(client_method):
+    method = client_method("list_sprints")
 
     await sprint.list_sprints(project_key="not a key", board_id=4)
 
@@ -185,21 +173,16 @@ async def test_list_sprints_board_id_wins_over_project(two_configs, monkeypatch)
     )
 
 
-async def test_move_normalizes_and_dedupes(two_configs, monkeypatch):
-    calls = []
-
-    async def move_issues_to_sprint(self, sprint_id, issue_keys):
-        calls.append((self.config.id, sprint_id, issue_keys))
-        return {"sprint_id": sprint_id, "moved": issue_keys}
-
-    monkeypatch.setattr(JiraClient, "move_issues_to_sprint", move_issues_to_sprint)
+async def test_move_normalizes_and_dedupes(client_method):
+    method = client_method("move_issues_to_sprint")
 
     result = await sprint.move_issues_to_sprint(
         5, [" one-1", "ONE-2", "ONE-1"], config_id="second"
     )
 
-    assert calls == [("second", 5, ["ONE-1", "ONE-2"])]
-    assert result == {"sprint_id": 5, "moved": ["ONE-1", "ONE-2"]}
+    assert result == {"success": True}
+    assert [config.id for config in method.configs] == ["second"]
+    method.assert_awaited_once_with(5, ["ONE-1", "ONE-2"])
 
 
 @pytest.mark.parametrize(

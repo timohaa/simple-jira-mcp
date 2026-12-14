@@ -1,4 +1,4 @@
-"""Tests for search_issues tool with mocked Jira API."""
+"""Tests for search_issues tool validation and forwarding."""
 
 import httpx
 import pytest

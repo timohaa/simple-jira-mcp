@@ -1,19 +1,15 @@
-"""Tests for create_issue tool with mocked Jira API."""
-
-from unittest.mock import AsyncMock
+"""Tests for create_issue tool validation, normalisation and forwarding."""
 
 import httpx
 import pytest
 
-from simple_jira_mcp.jira.client import JiraClient
 from simple_jira_mcp.tools.create import create_issue
 
 
 class TestCreateIssueValidation:
     @pytest.mark.parametrize("field", ["priority", "assignee_account_id"])
-    async def test_blank_optional_field(self, mock_config, monkeypatch, field):
-        method = AsyncMock(return_value={"key": "ONE-1"})
-        monkeypatch.setattr(JiraClient, "create_issue", method)
+    async def test_blank_optional_field(self, client_method, field):
+        method = client_method("create_issue")
 
         result = await create_issue("ONE", "Title", **{field: "  "})
 
@@ -21,9 +17,8 @@ class TestCreateIssueValidation:
         method.assert_not_awaited()
 
     @pytest.mark.parametrize("issue_type,expected", [(" Bug ", "Bug"), ("  ", "Task")])
-    async def test_trimmed_fields(self, mock_config, monkeypatch, issue_type, expected):
-        method = AsyncMock(return_value={"key": "ONE-1"})
-        monkeypatch.setattr(JiraClient, "create_issue", method)
+    async def test_trimmed_fields(self, client_method, issue_type, expected):
+        method = client_method("create_issue")
 
         await create_issue(
             "ONE", "Title", issue_type, priority=" High ", assignee_account_id=" acc "
