@@ -66,9 +66,10 @@ def _decode(content):
 class Session:
     """A Jira client whose HTTP exchanges are written out per scenario."""
 
-    def __init__(self, config, project):
+    def __init__(self, config, project, only=None):
         self.config = config
         self.project = project
+        self.only = only
         self.recorder = Recorder()
         self.scrubber = Scrubber(config.url, config.email, project)
         httpx_client = partial(httpx.AsyncClient, transport=self.recorder)
@@ -78,9 +79,14 @@ class Session:
 
     @asynccontextmanager
     async def scenario(self, name):
-        """Write the exchanges made inside the block to `<name>.json`."""
+        """Write the exchanges made inside the block to `<name>.json`.
+
+        When `only` is set, a scenario not named in it runs but is not written.
+        """
         self.recorder.exchanges = []
         yield
+        if self.only is not None and name not in self.only:
+            return
         path = FIXTURES / f"{name}.json"
         scrubbed = self.scrubber.scrub(self.recorder.exchanges)
         path.write_text(json.dumps(scrubbed, indent=2, sort_keys=True) + "\n")

@@ -6,10 +6,11 @@ English. The script creates three issues labelled
 deletes them again. It touches no other issue.
 
     JIRA_CONFIG_JSON='[...]' ./venv/bin/python -m tests.fixtures.record \
-        --project SBX [--config-id work]
+        --project SBX [--config-id work] [--only list_boards create_sprint]
 
 Each scenario is written to `tests/fixtures/<scenario>.json` as the ordered
-list of HTTP exchanges the client made. Review every file before committing:
+list of HTTP exchanges the client made. With `--only`, every scenario still
+runs but only the named ones are written. Review every file before committing:
 scrubbing replaces the site, project key and user identities, but board,
 sprint, status and priority names are kept as recorded.
 """
@@ -187,8 +188,8 @@ async def record_search_scenarios(session, keys):
         await client.search(f'project = "{session.project}" AND (')
 
 
-async def record(config, project):
-    session = Session(config, project)
+async def record(config, project, only=None):
+    session = Session(config, project, only)
     keys = []
     try:
         await record_issue_scenarios(session, keys)
@@ -212,13 +213,17 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
     parser.add_argument("--project", required=True, help="sandbox project key")
     parser.add_argument("--config-id", help="config to use (default: the first)")
+    parser.add_argument(
+        "--only", nargs="+", metavar="SCENARIO", help="write only these fixtures"
+    )
     args = parser.parse_args()
 
     load_configs()
     config = get_config(args.config_id)
     if config is None:
         raise SystemExit(f"Unknown config: {args.config_id}")
-    asyncio.run(record(config, args.project.upper()))
+    only = None if args.only is None else set(args.only)
+    asyncio.run(record(config, args.project.upper(), only))
 
 
 if __name__ == "__main__":
