@@ -1,0 +1,5 @@
+# Agent entrypoints whose format is fixed by the tool that reads them.
+# Gemini imports AGENTS.md only if GEMINI.md is exactly `@AGENTS.md`.
+GEMINI.md
+# Antigravity wrappers that point at .claude/agents/.
+.agents/agents/
