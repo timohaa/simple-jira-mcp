@@ -185,7 +185,8 @@ class AgileOperation(JiraClientBase):
             ):
                 return error_response(JIRA_ERROR, "Invalid JSON response from Jira API")
             values.extend(batch)
-            if page.get("isLast", True) or not batch:
+            is_last = page.get("isLast")
+            if is_last is not False or not batch:
                 return {"values": values}
             start_at += len(batch)
 

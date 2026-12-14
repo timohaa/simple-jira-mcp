@@ -191,6 +191,24 @@ async def test_list_sprints_stops_on_empty_page(client, patch_async_client):
     assert len(calls) == 1
 
 
+@pytest.mark.parametrize("is_last", [None, 0, "", "false"])
+async def test_list_sprints_stops_on_non_boolean_is_last(
+    client, patch_async_client, is_last
+):
+    """A null or non-boolean isLast must not trigger another pagination request."""
+    calls = []
+
+    def handler(request):
+        calls.append(request)
+        return httpx.Response(200, json={"values": [_sprint(1)], "isLast": is_last})
+
+    patch_async_client(httpx.MockTransport(handler))
+    result = await client.list_sprints(project_key=None, board_id=1, states=["active"])
+
+    assert [s["id"] for s in result["sprints"]] == [1]
+    assert len(calls) == 1
+
+
 async def test_list_sprints_connection_error(client, patch_async_client):
     def handler(request):
         raise httpx.ConnectError("boom")
