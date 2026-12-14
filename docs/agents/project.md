@@ -50,10 +50,11 @@ searches.
   backlog write tools go in `SPRINT_TOOLS` in `sprint_tools.py`.
 - Wrapper parameters use the `Annotated` types in `schemas.py`; the wrapper
   logs via `log_call` and returns `tool_result(...)`.
-- Add the tool to `SCHEMAS` and `CALLS` in `tests/server_cases.py`, and to
-  `READ_ONLY_TOOLS` or `DESTRUCTIVE_TOOLS` there. A destructive tool that
-  is not idempotent also goes in `NON_IDEMPOTENT_DESTRUCTIVE_TOOLS`. Also add a sprint or
-  backlog write tool to `SPRINT_WRITE_TOOLS`.
+- Add the tool to `CALLS` in `tests/server_calls.py`, and to `SCHEMAS` and
+  `READ_ONLY_TOOLS` or `DESTRUCTIVE_TOOLS` in `tests/server_cases.py`. A
+  destructive tool that is not idempotent also goes in
+  `NON_IDEMPOTENT_DESTRUCTIVE_TOOLS`. Also add a sprint or backlog write
+  tool to `SPRINT_WRITE_TOOLS`.
 - Keep the description to one short sentence: it costs tokens on every client.
 - Document the schema and error codes in `API_REFERENCE.md`.
 

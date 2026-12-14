@@ -16,32 +16,23 @@ sprint, status and priority names are kept as recorded.
 
 import argparse
 import asyncio
-import json
 import logging
 import tempfile
-from contextlib import asynccontextmanager
 from dataclasses import replace
-from functools import partial
 from pathlib import Path
 
-import httpx
-
 from simple_jira_mcp.config import get_config, load_configs
-from simple_jira_mcp.jira import base
 from simple_jira_mcp.jira.client import (
     CreateIssueParams,
-    CreateSprintParams,
     JiraClient,
     UpdateIssueParams,
-    UpdateSprintParams,
 )
 from simple_jira_mcp.utils.errors import is_error
-from tests.fixtures.scrub import Scrubber
+from tests.fixtures.agile_scenarios import record_agile_scenarios
+from tests.fixtures.session import LABEL, Session
 
 logger = logging.getLogger("record")
 
-FIXTURES = Path(__file__).parent
-LABEL = "mcp-fixture"
 SEARCH_ATTEMPTS = 15
 SEARCH_WAIT_SECONDS = 2
 ALL_FIELDS = [
@@ -53,84 +44,6 @@ ALL_FIELDS = [
     "comment",
     "attachment",
 ]
-
-
-class Recorder(httpx.AsyncBaseTransport):
-    """Send requests to the real site and keep each exchange."""
-
-    def __init__(self):
-        self.inner = httpx.AsyncHTTPTransport()
-        self.exchanges = []
-
-    async def handle_async_request(self, request):
-        # A multipart upload is a stream; read it so the body can be kept.
-        await request.aread()
-        response = await self.inner.handle_async_request(request)
-        body = await response.aread()
-        await response.aclose()
-        kept = {"content-type", "location"}
-        headers = {k: v for k, v in response.headers.items() if k in kept}
-        self.exchanges.append(
-            {
-                "request": {
-                    "method": request.method,
-                    "url": str(request.url),
-                    "body": _decode(request.content),
-                },
-                "response": {
-                    "status": response.status_code,
-                    "headers": headers,
-                    "body": _decode(body),
-                },
-            }
-        )
-        return httpx.Response(
-            response.status_code, headers=headers, content=body, request=request
-        )
-
-
-def _decode(content):
-    """Return a body as parsed JSON when possible, else as text."""
-    if not content:
-        return None
-    try:
-        return json.loads(content)
-    except ValueError:
-        return content.decode("utf-8", errors="replace")
-
-
-class Session:
-    """A Jira client whose HTTP exchanges are written out per scenario."""
-
-    def __init__(self, config, project):
-        self.config = config
-        self.project = project
-        self.recorder = Recorder()
-        self.scrubber = Scrubber(config.url, config.email, project)
-        httpx_client = partial(httpx.AsyncClient, transport=self.recorder)
-        # Route the client under test through the recording transport.
-        base.httpx.AsyncClient = httpx_client
-        self.client = JiraClient(config)
-
-    @asynccontextmanager
-    async def scenario(self, name):
-        """Write the exchanges made inside the block to `<name>.json`."""
-        self.recorder.exchanges = []
-        yield
-        path = FIXTURES / f"{name}.json"
-        scrubbed = self.scrubber.scrub(self.recorder.exchanges)
-        path.write_text(json.dumps(scrubbed, indent=2, sort_keys=True) + "\n")
-        logger.info("wrote %s (%d exchanges)", path.name, len(scrubbed))
-
-    async def create(self, summary, **kwargs):
-        """Create a labelled issue and return its key."""
-        params = CreateIssueParams(
-            project_key=self.project, summary=summary, labels=[LABEL], **kwargs
-        )
-        result = await self.client.create_issue(params)
-        if is_error(result):
-            raise SystemExit(f"Cannot create issue: {result['error']}")
-        return result["key"]
 
 
 async def record_issue_scenarios(session, keys):
@@ -212,91 +125,6 @@ async def record_user_scenarios(session, keys):
             await client.assign_issue(f"{project}-99999999", account_id)
     else:
         logger.warning("no current user account_id: assign scenarios not recorded")
-
-
-async def record_agile_scenarios(session, keys):
-    client, project = session.client, session.project
-    key = keys[0]
-    async with session.scenario("list_boards"):
-        boards = await client.list_boards(project_key=project, board_type=None)
-    async with session.scenario("list_sprints"):
-        sprints = await client.list_sprints(
-            project_key=project, board_id=None, states=["active", "future"]
-        )
-    async with session.scenario("move_issues_sprint_not_found"):
-        await client.move_issues_to_sprint(99999999, [key])
-    async with session.scenario("create_sprint_board_not_found"):
-        await client.create_sprint(
-            CreateSprintParams(board_id=99999999, name="Missing board")
-        )
-    async with session.scenario("update_sprint_not_found"):
-        await client.update_sprint(99999999, UpdateSprintParams(name="Missing"))
-
-    board_list = [] if is_error(boards) else boards.get("boards", [])
-    sprint_board = next(
-        (b for b in board_list if b.get("type") in ("scrum", "simple")), None
-    )
-    if sprint_board is None:
-        logger.warning("no sprint-capable board: sprint lifecycle not recorded")
-        return
-
-    created_sprint_id = None
-    try:
-        async with session.scenario("create_sprint"):
-            created = await client.create_sprint(
-                CreateSprintParams(
-                    board_id=sprint_board["id"],
-                    name="MCP Fixture Sprint",
-                    goal="Initial fixture goal",
-                )
-            )
-        if is_error(created):
-            logger.warning("create_sprint failed: %s", created["error"])
-            return
-        created_sprint_id = created["id"]
-
-        async with session.scenario("update_sprint"):
-            await client.update_sprint(
-                created_sprint_id,
-                UpdateSprintParams(
-                    name="MCP Fixture Sprint Updated",
-                    start_date="2026-12-01T09:00:00.000Z",
-                    end_date="2026-12-15T17:00:00.000Z",
-                    goal="Updated fixture goal",
-                ),
-            )
-        async with session.scenario("move_issues_to_sprint"):
-            await client.move_issues_to_sprint(created_sprint_id, [key])
-        async with session.scenario("move_issues_to_backlog"):
-            await client.move_issues_to_backlog([key])
-
-        existing_sprints = [] if is_error(sprints) else sprints.get("sprints", [])
-        has_active = any(
-            s.get("boardId") == sprint_board["id"] and s.get("state") == "active"
-            for s in existing_sprints
-        )
-        if not has_active:
-            async with session.scenario("start_sprint"):
-                started = await client.start_sprint(created_sprint_id)
-            if not is_error(started):
-                async with session.scenario("close_sprint"):
-                    await client.close_sprint(created_sprint_id)
-        else:
-            logger.warning(
-                "board %s already has an active sprint: start/close not recorded",
-                sprint_board["id"],
-            )
-    finally:
-        if created_sprint_id is not None:
-            response = await client._session.client.delete(
-                f"{session.config.url}/rest/agile/1.0/sprint/{created_sprint_id}"
-            )
-            if response.status_code not in (200, 204, 404):
-                logger.error(
-                    "could not delete temporary sprint %s: %s",
-                    created_sprint_id,
-                    response.status_code,
-                )
 
 
 async def record_read_scenarios(session, keys):

@@ -9,8 +9,8 @@ from mcp.server.mcpserver.exceptions import ToolError
 
 from simple_jira_mcp import app, server, sprint_tools, write_tools
 from simple_jira_mcp.config import reset_config_state
+from tests.server_calls import CALLS
 from tests.server_cases import (
-    CALLS,
     DESTRUCTIVE_TOOLS,
     NON_IDEMPOTENT_DESTRUCTIVE_TOOLS,
     READ_ONLY_TOOLS,
