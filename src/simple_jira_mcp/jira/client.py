@@ -40,7 +40,8 @@ from simple_jira_mcp.utils.errors import (
     error_response,
 )
 
-# Re-export dataclasses for external use
+# Public names of this module, including the parameter dataclasses
+# re-exported from the jira submodules.
 __all__ = [
     "CreateIssueParams",
     "CreateSprintParams",
