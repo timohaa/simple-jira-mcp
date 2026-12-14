@@ -7,7 +7,7 @@
         ]
       },
       "method": "POST",
-      "url": "https://example.atlassian.net/rest/agile/1.0/sprint/3/issue"
+      "url": "https://example.atlassian.net/rest/agile/1.0/sprint/4/issue"
     },
     "response": {
       "body": null,

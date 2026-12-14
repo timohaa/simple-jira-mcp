@@ -1,0 +1,18 @@
+[
+  {
+    "request": {
+      "body": {
+        "accountId": "account-1"
+      },
+      "method": "PUT",
+      "url": "https://example.atlassian.net/rest/api/3/issue/ONE-1/assignee"
+    },
+    "response": {
+      "body": null,
+      "headers": {
+        "content-type": "application/json;charset=UTF-8"
+      },
+      "status": 204
+    }
+  }
+]

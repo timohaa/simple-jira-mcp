@@ -59,10 +59,10 @@
           "type": "doc",
           "version": 1
         },
-        "created": "2026-11-11T12:22:10.760+0200",
-        "id": "10012",
+        "created": "2026-12-14T12:33:21.149+0200",
+        "id": "10014",
         "jsdPublic": true,
-        "self": "https://example.atlassian.net/rest/api/3/issue/10025/comment/10012",
+        "self": "https://example.atlassian.net/rest/api/3/issue/10028/comment/10014",
         "updateAuthor": {
           "accountId": "account-1",
           "accountType": "atlassian",
@@ -70,11 +70,11 @@
           "displayName": "User 1",
           "self": "https://example.atlassian.net/rest/api/3/user?accountId=account-1"
         },
-        "updated": "2026-11-11T12:22:10.760+0200"
+        "updated": "2026-12-14T12:33:21.149+0200"
       },
       "headers": {
         "content-type": "application/json;charset=UTF-8",
-        "location": "https://example.atlassian.net/rest/api/3/issue/10025/comment/10012"
+        "location": "https://example.atlassian.net/rest/api/3/issue/10028/comment/10014"
       },
       "status": 201
     }

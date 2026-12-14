@@ -107,7 +107,7 @@ class TestCreateIssueIntegration:
         assert jira.requests[0].url == "https://test.atlassian.net/rest/api/3/issue"
         assert result == {
             "key": "ONE-1",
-            "id": "10025",
+            "id": "10028",
             "url": "https://test.atlassian.net/browse/ONE-1",
         }
         assert jira.sent(0) == {

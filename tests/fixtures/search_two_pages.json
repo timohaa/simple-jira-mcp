@@ -26,7 +26,7 @@
             "expand": "renderedFields,names,schema,operations,editmeta,changelog,versionedRepresentations",
             "fields": {
               "assignee": null,
-              "created": "2026-11-11T12:22:04.561+0200",
+              "created": "2026-12-14T12:33:13.122+0200",
               "issuetype": {
                 "avatarId": 10318,
                 "description": "",
@@ -62,14 +62,14 @@
                 }
               },
               "summary": "Recorded issue, updated",
-              "updated": "2026-11-11T12:22:16.885+0200"
+              "updated": "2026-12-14T12:33:32.877+0200"
             },
-            "id": "10025",
+            "id": "10028",
             "key": "ONE-1",
-            "self": "https://example.atlassian.net/rest/api/3/issue/10025"
+            "self": "https://example.atlassian.net/rest/api/3/issue/10028"
           }
         ],
-        "nextPageToken": "EAEYxvuE0Zw0Ijhwcm9qZWN0ID0gIk1TIiBBTkQgbGFiZWxzID0gbWNwLWZpeHR1cmUgT1JERVIgQlkga2V5IEFTQyoCW10yIFRFTkFOVF9OT1RfRk9VTkRfSU5fVEVOQU5UX1NUT1JF"
+        "nextPageToken": "CjBpc3N1ZUtleSZpc3N1ZUtleSZPUkRFUl9BU0MjU3RyaW5nJlRWTT0lSW50Jk1qVT0QARiT3fWgpzQiOHByb2plY3QgPSAiTVMiIEFORCBsYWJlbHMgPSBtY3AtZml4dHVyZSBPUkRFUiBCWSBrZXkgQVNDKgJbXQ=="
       },
       "headers": {
         "content-type": "application/json;charset=UTF-8"
@@ -92,7 +92,7 @@
         ],
         "jql": "project = \"ONE\" AND labels = mcp-fixture ORDER BY key ASC",
         "maxResults": 1,
-        "nextPageToken": "EAEYxvuE0Zw0Ijhwcm9qZWN0ID0gIk1TIiBBTkQgbGFiZWxzID0gbWNwLWZpeHR1cmUgT1JERVIgQlkga2V5IEFTQyoCW10yIFRFTkFOVF9OT1RfRk9VTkRfSU5fVEVOQU5UX1NUT1JF"
+        "nextPageToken": "CjBpc3N1ZUtleSZpc3N1ZUtleSZPUkRFUl9BU0MjU3RyaW5nJlRWTT0lSW50Jk1qVT0QARiT3fWgpzQiOHByb2plY3QgPSAiTVMiIEFORCBsYWJlbHMgPSBtY3AtZml4dHVyZSBPUkRFUiBCWSBrZXkgQVNDKgJbXQ=="
       },
       "method": "POST",
       "url": "https://example.atlassian.net/rest/api/3/search/jql"
@@ -105,7 +105,7 @@
             "expand": "renderedFields,names,schema,operations,editmeta,changelog,versionedRepresentations",
             "fields": {
               "assignee": null,
-              "created": "2026-11-11T12:22:05.415+0200",
+              "created": "2026-12-14T12:33:14.795+0200",
               "issuetype": {
                 "avatarId": 10318,
                 "description": "",
@@ -141,14 +141,14 @@
                 }
               },
               "summary": "Second recorded issue",
-              "updated": "2026-11-11T12:22:05.485+0200"
+              "updated": "2026-12-14T12:33:14.861+0200"
             },
-            "id": "10026",
+            "id": "10029",
             "key": "ONE-2",
-            "self": "https://example.atlassian.net/rest/api/3/issue/10026"
+            "self": "https://example.atlassian.net/rest/api/3/issue/10029"
           }
         ],
-        "nextPageToken": "EAIYkv2E0Zw0Ijhwcm9qZWN0ID0gIk1TIiBBTkQgbGFiZWxzID0gbWNwLWZpeHR1cmUgT1JERVIgQlkga2V5IEFTQyoCW10yIFRFTkFOVF9OT1RfRk9VTkRfSU5fVEVOQU5UX1NUT1JF"
+        "nextPageToken": "CjBpc3N1ZUtleSZpc3N1ZUtleSZPUkRFUl9BU0MjU3RyaW5nJlRWTT0lSW50Jk1qWT0QAhj63vWgpzQiOHByb2plY3QgPSAiTVMiIEFORCBsYWJlbHMgPSBtY3AtZml4dHVyZSBPUkRFUiBCWSBrZXkgQVNDKgJbXQ=="
       },
       "headers": {
         "content-type": "application/json;charset=UTF-8"

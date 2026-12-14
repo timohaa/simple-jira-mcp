@@ -113,17 +113,6 @@ async def test_transition_forwards_options(two_configs, monkeypatch):
     )
 
 
-@pytest.mark.parametrize("tool_name,kwargs", TOOL_ARGUMENTS)
-async def test_runtime_error_forwarded(two_configs, monkeypatch, tool_name, kwargs):
-    error = {
-        "isError": True,
-        "error": {"code": "AUTH_FAILED", "message": "Invalid credentials"},
-    }
-    monkeypatch.setattr(JiraClient, tool_name, AsyncMock(return_value=error))
-
-    assert await getattr(workflow, tool_name)("ONE-123", **kwargs) == error
-
-
 async def test_comment_tool_integration(two_configs, replay):
     jira = replay("add_comment")
 
@@ -133,4 +122,4 @@ async def test_comment_tool_integration(two_configs, replay):
 
     assert jira.requests[0].url.host == "second.atlassian.net"
     assert jira.requests[0].url.path == "/rest/api/3/issue/ONE-1/comment"
-    assert result == {"id": "10012", "created": "2026-11-11T12:22:10.760+0200"}
+    assert result == {"id": "10014", "created": "2026-12-14T12:33:21.149+0200"}

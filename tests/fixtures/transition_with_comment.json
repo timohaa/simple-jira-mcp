@@ -156,10 +156,10 @@
           "type": "doc",
           "version": 1
         },
-        "created": "2026-11-11T12:22:13.343+0200",
-        "id": "10013",
+        "created": "2026-12-14T12:33:24.650+0200",
+        "id": "10015",
         "jsdPublic": true,
-        "self": "https://example.atlassian.net/rest/api/3/issue/10025/comment/10013",
+        "self": "https://example.atlassian.net/rest/api/3/issue/10028/comment/10015",
         "updateAuthor": {
           "accountId": "account-1",
           "accountType": "atlassian",
@@ -167,11 +167,11 @@
           "displayName": "User 1",
           "self": "https://example.atlassian.net/rest/api/3/user?accountId=account-1"
         },
-        "updated": "2026-11-11T12:22:13.343+0200"
+        "updated": "2026-12-14T12:33:24.650+0200"
       },
       "headers": {
         "content-type": "application/json;charset=UTF-8",
-        "location": "https://example.atlassian.net/rest/api/3/issue/10025/comment/10013"
+        "location": "https://example.atlassian.net/rest/api/3/issue/10028/comment/10015"
       },
       "status": 201
     }
@@ -192,7 +192,7 @@
             "name": "Done",
             "self": "https://example.atlassian.net/rest/api/3/resolution/10000"
           },
-          "resolutiondate": "2026-11-11T12:22:12.835+0200",
+          "resolutiondate": "2026-12-14T12:33:23.661+0200",
           "status": {
             "description": "",
             "iconUrl": "https://example.atlassian.net/images/icons/statuses/generic.png",
@@ -208,9 +208,9 @@
             }
           }
         },
-        "id": "10025",
+        "id": "10028",
         "key": "ONE-1",
-        "self": "https://example.atlassian.net/rest/api/3/issue/10025"
+        "self": "https://example.atlassian.net/rest/api/3/issue/10028"
       },
       "headers": {
         "content-type": "application/json;charset=UTF-8"

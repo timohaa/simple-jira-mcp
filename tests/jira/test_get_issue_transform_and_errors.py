@@ -24,30 +24,30 @@ async def test_get_issue_transforms_data(client, replay):
         "priority": "Medium",
         "issue_type": "Task",
         "labels": ["mcp-fixture"],
-        "created": "2026-11-11T12:22:04.561+0200",
-        "updated": "2026-11-11T12:22:14.763+0200",
-        "resolved": "2026-11-11T12:22:12.835+0200",
+        "created": "2026-12-14T12:33:13.122+0200",
+        "updated": "2026-12-14T12:33:26.049+0200",
+        "resolved": "2026-12-14T12:33:23.661+0200",
         "duedate": None,
         "url": "https://example.atlassian.net/browse/ONE-1",
         "comments": [
             {
                 "author": "User 1",
-                "created": "2026-11-11T12:22:10.760+0200",
+                "created": "2026-12-14T12:33:21.149+0200",
                 "body": "First line\nSecond line",
             },
             {
                 "author": "User 1",
-                "created": "2026-11-11T12:22:13.343+0200",
+                "created": "2026-12-14T12:33:24.650+0200",
                 "body": "Moved by recorder",
             },
         ],
         "attachments": [
             {
-                "id": "10007",
+                "id": "10008",
                 "filename": "notes.txt",
                 "size_kb": 0.02,
                 "mime_type": "text/plain",
-                "created": "2026-11-11T12:22:14.384+0200",
+                "created": "2026-12-14T12:33:25.673+0200",
             }
         ],
     }

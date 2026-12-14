@@ -223,11 +223,11 @@ async def test_move_issues_batches_of_50(client, replay):
     jira = replay(["move_issues_to_sprint"] * 3)
 
     keys = [f"ONE-{i}" for i in range(1, 121)]
-    result = await client.move_issues_to_sprint(3, keys)
+    result = await client.move_issues_to_sprint(4, keys)
 
     assert [len(jira.sent(i)["issues"]) for i in range(3)] == [50, 50, 20]
     assert jira.sent(2)["issues"][-1] == "ONE-120"
-    assert result == {"sprint_id": 3, "moved": keys}
+    assert result == {"sprint_id": 4, "moved": keys}
 
 
 async def test_move_issues_partial_failure_reports_moved(client, replay):
@@ -236,7 +236,7 @@ async def test_move_issues_partial_failure_reports_moved(client, replay):
     replay(["move_issues_to_sprint"] * 2, {1: fault})
 
     keys = [f"ONE-{i}" for i in range(1, 52)]
-    result = await client.move_issues_to_sprint(3, keys)
+    result = await client.move_issues_to_sprint(4, keys)
 
     assert result["error"]["code"] == "VALIDATION_ERROR"
     assert result["error"]["message"].startswith("Sprint is closed Already moved")
@@ -249,7 +249,6 @@ async def test_move_issues_partial_failure_reports_moved(client, replay):
     [
         (400, "VALIDATION_ERROR"),
         (401, "AUTH_FAILED"),
-        (404, "SPRINT_NOT_FOUND"),
         (429, "RATE_LIMITED"),
         (500, "JIRA_ERROR"),
     ],

@@ -1,0 +1,29 @@
+[
+  {
+    "request": {
+      "body": {
+        "goal": "Initial fixture goal",
+        "name": "MCP Fixture Sprint",
+        "originBoardId": 2
+      },
+      "method": "POST",
+      "url": "https://example.atlassian.net/rest/agile/1.0/sprint"
+    },
+    "response": {
+      "body": {
+        "createdDate": "2026-12-14T10:33:31.399Z",
+        "goal": "Initial fixture goal",
+        "id": 4,
+        "name": "MCP Fixture Sprint",
+        "originBoardId": 2,
+        "self": "https://example.atlassian.net/rest/agile/1.0/sprint/4",
+        "state": "future"
+      },
+      "headers": {
+        "content-type": "application/json;charset=UTF-8",
+        "location": "https://example.atlassian.net/rest/agile/1.0/sprint/4"
+      },
+      "status": 201
+    }
+  }
+]

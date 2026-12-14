@@ -34,10 +34,10 @@ async def test_list_sprints_of_recorded_project(client, replay):
 async def test_move_issue_to_recorded_sprint(client, replay):
     jira = replay("move_issues_to_sprint")
 
-    result = await client.move_issues_to_sprint(3, ["ONE-1"])
+    result = await client.move_issues_to_sprint(4, ["ONE-1"])
 
     assert jira.sent(0) == {"issues": ["ONE-1"]}
-    assert result == {"sprint_id": 3, "moved": ["ONE-1"]}
+    assert result == {"sprint_id": 4, "moved": ["ONE-1"]}
 
 
 async def test_move_to_missing_sprint_is_not_found(client, replay):

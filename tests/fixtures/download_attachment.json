@@ -3,7 +3,7 @@
     "request": {
       "body": null,
       "method": "GET",
-      "url": "https://example.atlassian.net/rest/api/3/attachment/content/10007"
+      "url": "https://example.atlassian.net/rest/api/3/attachment/content/10008"
     },
     "response": {
       "body": null,

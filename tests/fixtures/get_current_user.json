@@ -1,0 +1,32 @@
+[
+  {
+    "request": {
+      "body": null,
+      "method": "GET",
+      "url": "https://example.atlassian.net/rest/api/3/myself"
+    },
+    "response": {
+      "body": {
+        "accountId": "account-1",
+        "accountType": "atlassian",
+        "active": true,
+        "applicationRoles": {
+          "items": [],
+          "size": 1
+        },
+        "displayName": "User 1",
+        "expand": "groups,applicationRoles",
+        "groups": {
+          "items": [],
+          "size": 6
+        },
+        "locale": "en_US",
+        "self": "https://example.atlassian.net/rest/api/3/user?accountId=account-1"
+      },
+      "headers": {
+        "content-type": "application/json;charset=UTF-8"
+      },
+      "status": 200
+    }
+  }
+]

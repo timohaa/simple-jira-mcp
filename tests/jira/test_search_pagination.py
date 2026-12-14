@@ -18,7 +18,7 @@ async def test_search_follows_next_page_token(client, replay):
     assert [issue["key"] for issue in first["issues"]] == ["ONE-1"]
     assert "nextPageToken" not in jira.sent(0)
     assert jira.sent(1)["nextPageToken"] == first["next_page_token"]
-    assert first["next_page_token"].startswith("EAEY")
+    assert first["next_page_token"].startswith("CjBp")
     assert [issue["key"] for issue in second["issues"]] == ["ONE-2"]
     assert second["is_last"] is False
 

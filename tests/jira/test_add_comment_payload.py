@@ -24,4 +24,4 @@ async def test_add_comment_on_recorded_site(client, replay):
             ],
         }
     }
-    assert result == {"id": "10012", "created": "2026-11-11T12:22:10.760+0200"}
+    assert result == {"id": "10014", "created": "2026-12-14T12:33:21.149+0200"}

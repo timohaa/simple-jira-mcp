@@ -66,7 +66,7 @@ async def test_transition_comment_is_posted_separately_on_recorded_site(client, 
         "key": "ONE-1",
         "status": "Done",
         "resolution": "Done",
-        "resolutiondate": "2026-11-11T12:22:12.835+0200",
+        "resolutiondate": "2026-12-14T12:33:23.661+0200",
     }
 
 

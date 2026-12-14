@@ -42,9 +42,9 @@
     },
     "response": {
       "body": {
-        "id": "10025",
+        "id": "10028",
         "key": "ONE-1",
-        "self": "https://example.atlassian.net/rest/api/3/issue/10025"
+        "self": "https://example.atlassian.net/rest/api/3/issue/10028"
       },
       "headers": {
         "content-type": "application/json;charset=UTF-8"

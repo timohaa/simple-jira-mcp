@@ -318,7 +318,7 @@
             }
           },
           "labels": {
-            "autoCompleteUrl": "https://example.atlassian.net/rest/api/1.0/labels/10025/suggest?query=",
+            "autoCompleteUrl": "https://example.atlassian.net/rest/api/1.0/labels/10028/suggest?query=",
             "key": "labels",
             "name": "Labels",
             "operations": [

@@ -1,0 +1,26 @@
+[
+  {
+    "request": {
+      "body": null,
+      "method": "GET",
+      "url": "https://example.atlassian.net/rest/api/3/user/assignable/search?maxResults=50&issueKey=ONE-1"
+    },
+    "response": {
+      "body": [
+        {
+          "accountId": "account-1",
+          "accountType": "atlassian",
+          "active": true,
+          "displayName": "User 1",
+          "guest": false,
+          "locale": "en_US",
+          "self": "https://example.atlassian.net/rest/api/3/user?accountId=account-1"
+        }
+      ],
+      "headers": {
+        "content-type": "application/json;charset=UTF-8"
+      },
+      "status": 200
+    }
+  }
+]

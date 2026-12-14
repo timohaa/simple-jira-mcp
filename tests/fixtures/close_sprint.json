@@ -1,0 +1,29 @@
+[
+  {
+    "request": {
+      "body": {
+        "state": "closed"
+      },
+      "method": "POST",
+      "url": "https://example.atlassian.net/rest/agile/1.0/sprint/4"
+    },
+    "response": {
+      "body": {
+        "completeDate": "2026-12-14T10:33:33.559Z",
+        "createdDate": "2026-12-14T10:33:31.399Z",
+        "endDate": "2026-12-15T17:00:00.000Z",
+        "goal": "Updated fixture goal",
+        "id": 4,
+        "name": "MCP Fixture Sprint Updated",
+        "originBoardId": 2,
+        "self": "https://example.atlassian.net/rest/agile/1.0/sprint/4",
+        "startDate": "2026-12-01T09:00:00.000Z",
+        "state": "closed"
+      },
+      "headers": {
+        "content-type": "application/json;charset=UTF-8"
+      },
+      "status": 200
+    }
+  }
+]

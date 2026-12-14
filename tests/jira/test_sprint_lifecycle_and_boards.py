@@ -1,4 +1,4 @@
-"""Tests for board pagination, sprint lifecycle errors, and backlog batching."""
+"""Tests for board listing, sprint lifecycle, and backlog moves and batching."""
 
 import json
 
@@ -6,6 +6,133 @@ import httpx
 import pytest
 
 from simple_jira_mcp.jira.client import CreateSprintParams, UpdateSprintParams
+
+RECORDED_SPRINT = {
+    "id": 4,
+    "name": "MCP Fixture Sprint Updated",
+    "startDate": "2026-12-01T09:00:00.000Z",
+    "endDate": "2026-12-15T17:00:00.000Z",
+    "goal": "Updated fixture goal",
+    "boardId": 2,
+}
+
+
+async def test_list_boards_of_recorded_project(client, replay):
+    jira = replay("list_boards")
+
+    result = await client.list_boards(project_key="ONE", board_type=None)
+
+    assert str(jira.requests[0].url) == (
+        "https://example.atlassian.net/rest/agile/1.0/board"
+        "?projectKeyOrId=ONE&startAt=0&maxResults=50"
+    )
+    assert result == {
+        "boards": [
+            {"id": 2, "name": "ONE board", "type": "simple", "project_key": "ONE"}
+        ]
+    }
+
+
+async def test_create_sprint_on_recorded_board(client, replay):
+    jira = replay("create_sprint")
+
+    result = await client.create_sprint(
+        CreateSprintParams(
+            board_id=2, name="MCP Fixture Sprint", goal="Initial fixture goal"
+        )
+    )
+
+    assert jira.sent(0) == {
+        "name": "MCP Fixture Sprint",
+        "goal": "Initial fixture goal",
+        "originBoardId": 2,
+    }
+    assert result == {
+        "id": 4,
+        "name": "MCP Fixture Sprint",
+        "state": "future",
+        "startDate": None,
+        "endDate": None,
+        "completeDate": None,
+        "goal": "Initial fixture goal",
+        "boardId": 2,
+    }
+
+
+async def test_create_sprint_on_missing_board_is_not_found(client, replay):
+    replay("create_sprint_board_not_found")
+
+    result = await client.create_sprint(
+        CreateSprintParams(board_id=99999999, name="Missing board")
+    )
+
+    assert result["error"] == {
+        "code": "BOARD_NOT_FOUND",
+        "message": "Board 99999999 not found",
+    }
+
+
+async def test_update_recorded_sprint(client, replay):
+    jira = replay("update_sprint")
+
+    result = await client.update_sprint(
+        4,
+        UpdateSprintParams(
+            name="MCP Fixture Sprint Updated",
+            start_date="2026-12-01T09:00:00.000Z",
+            end_date="2026-12-15T17:00:00.000Z",
+            goal="Updated fixture goal",
+        ),
+    )
+
+    assert jira.sent(0) == {
+        "name": "MCP Fixture Sprint Updated",
+        "startDate": "2026-12-01T09:00:00.000Z",
+        "endDate": "2026-12-15T17:00:00.000Z",
+        "goal": "Updated fixture goal",
+    }
+    assert result == {**RECORDED_SPRINT, "state": "future", "completeDate": None}
+
+
+async def test_update_missing_sprint_is_not_found(client, replay):
+    replay("update_sprint_not_found")
+
+    result = await client.update_sprint(99999999, UpdateSprintParams(name="Missing"))
+
+    assert result["error"] == {
+        "code": "SPRINT_NOT_FOUND",
+        "message": "Sprint 99999999 not found",
+    }
+
+
+async def test_start_then_close_recorded_sprint(client, replay):
+    jira = replay(["start_sprint", "close_sprint"])
+
+    started = await client.start_sprint(4)
+    closed = await client.close_sprint(4)
+
+    assert [str(request.url) for request in jira.requests] == [
+        "https://example.atlassian.net/rest/agile/1.0/sprint/4"
+    ] * 2
+    assert [jira.sent(0), jira.sent(1)] == [{"state": "active"}, {"state": "closed"}]
+    assert started == {**RECORDED_SPRINT, "state": "active", "completeDate": None}
+    assert closed == {
+        **RECORDED_SPRINT,
+        "state": "closed",
+        "completeDate": "2026-12-14T10:33:33.559Z",
+    }
+
+
+async def test_move_issue_to_backlog_on_recorded_site(client, replay):
+    jira = replay("move_issues_to_backlog")
+
+    result = await client.move_issues_to_backlog(["ONE-1"])
+
+    assert str(jira.requests[0].url) == (
+        "https://example.atlassian.net/rest/agile/1.0/backlog/issue"
+    )
+    assert jira.sent(0) == {"issues": ["ONE-1"]}
+    assert result == {"moved": ["ONE-1"]}
 
 
 async def test_list_boards_paginates_and_forwards_filters(client, patch_async_client):
@@ -84,7 +211,6 @@ async def test_list_boards_http_errors(client, patch_async_client, status, code)
     [
         (400, "VALIDATION_ERROR"),
         (401, "AUTH_FAILED"),
-        (404, "BOARD_NOT_FOUND"),
         (429, "RATE_LIMITED"),
         (500, "JIRA_ERROR"),
     ],
@@ -114,7 +240,6 @@ async def test_create_sprint_malformed_body(client, patch_async_client, body):
     [
         (400, "VALIDATION_ERROR"),
         (401, "AUTH_FAILED"),
-        (404, "SPRINT_NOT_FOUND"),
         (429, "RATE_LIMITED"),
         (500, "JIRA_ERROR"),
     ],
@@ -174,35 +299,23 @@ async def test_start_and_close_sprint_error_mapping(client, patch_async_client):
     ]
 
 
-async def test_move_issues_to_backlog_batches_of_50(client, patch_async_client):
-    sent = []
+async def test_move_issues_to_backlog_batches_of_50(client, replay):
+    jira = replay(["move_issues_to_backlog"] * 3)
 
-    def handler(request):
-        sent.append((request.url.path, json.loads(request.content)))
-        return httpx.Response(204)
-
-    patch_async_client(httpx.MockTransport(handler))
     keys = [f"ONE-{i}" for i in range(1, 121)]
     result = await client.move_issues_to_backlog(keys)
 
-    assert [path for path, _ in sent] == ["/rest/agile/1.0/backlog/issue"] * 3
-    assert [len(body["issues"]) for _, body in sent] == [50, 50, 20]
-    assert sent[0][1]["issues"][0] == "ONE-1"
-    assert sent[2][1]["issues"][-1] == "ONE-120"
+    assert [len(jira.sent(i)["issues"]) for i in range(3)] == [50, 50, 20]
+    assert jira.sent(0)["issues"][0] == "ONE-1"
+    assert jira.sent(2)["issues"][-1] == "ONE-120"
     assert result == {"moved": keys}
 
 
-async def test_move_issues_to_backlog_partial_failure(client, patch_async_client):
-    calls = 0
+async def test_move_issues_to_backlog_partial_failure(client, replay):
+    """The second batch fails with a built 400 after the first was recorded."""
+    fault = httpx.Response(400, json={"errorMessages": ["Issue cannot be moved"]})
+    replay(["move_issues_to_backlog"] * 2, {1: fault})
 
-    def handler(_):
-        nonlocal calls
-        calls += 1
-        if calls == 1:
-            return httpx.Response(204)
-        return httpx.Response(400, json={"errorMessages": ["Issue cannot be moved"]})
-
-    patch_async_client(httpx.MockTransport(handler))
     keys = [f"ONE-{i}" for i in range(1, 52)]
     result = await client.move_issues_to_backlog(keys)
 

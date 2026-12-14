@@ -1,7 +1,87 @@
-"""Tests for user lookup and issue assignment HTTP errors and malformed responses."""
+"""Tests for user lookup and issue assignment: replayed results and errors."""
 
 import httpx
 import pytest
+
+
+async def test_get_current_user_of_recorded_site(client, replay):
+    jira = replay("get_current_user")
+
+    result = await client.get_current_user()
+
+    myself = "https://example.atlassian.net/rest/api/3/myself"
+    assert str(jira.requests[0].url) == myself
+    assert result == {
+        "account_id": "account-1",
+        "display_name": "User 1",
+        "active": True,
+        "account_type": "atlassian",
+    }
+
+
+@pytest.mark.parametrize(
+    "recording,kwargs,query",
+    [
+        (
+            "search_assignable_users_by_project",
+            {"project_key": "ONE", "issue_key": None},
+            "maxResults=50&project=ONE",
+        ),
+        (
+            "search_assignable_users_by_issue",
+            {"project_key": None, "issue_key": "ONE-1"},
+            "maxResults=50&issueKey=ONE-1",
+        ),
+    ],
+    ids=["by-project", "by-issue"],
+)
+async def test_search_assignable_users_of_recorded_site(
+    client, replay, recording, kwargs, query
+):
+    jira = replay(recording)
+
+    result = await client.search_assignable_users(query=None, max_results=50, **kwargs)
+
+    assert str(jira.requests[0].url) == (
+        f"https://example.atlassian.net/rest/api/3/user/assignable/search?{query}"
+    )
+    assert result == {
+        "users": [
+            {
+                "account_id": "account-1",
+                "display_name": "User 1",
+                "active": True,
+                "account_type": "atlassian",
+            }
+        ]
+    }
+
+
+@pytest.mark.parametrize(
+    "recording,account_id",
+    [("assign_issue", "account-1"), ("unassign_issue", None)],
+    ids=["assign", "unassign"],
+)
+async def test_assign_issue_on_recorded_site(client, replay, recording, account_id):
+    jira = replay(recording)
+
+    result = await client.assign_issue("ONE-1", account_id)
+
+    assert jira.requests[0].method == "PUT"
+    assert jira.sent(0) == {"accountId": account_id}
+    assert result == {
+        "key": "ONE-1",
+        "assignee_account_id": account_id,
+        "url": "https://example.atlassian.net/browse/ONE-1",
+    }
+
+
+async def test_assign_missing_issue_is_not_found(client, replay):
+    replay("assign_issue_not_found")
+
+    result = await client.assign_issue("ONE-99999999", "account-1")
+
+    assert result["error"] == {"code": "ISSUE_NOT_FOUND", "message": "Issue not found"}
 
 
 @pytest.mark.parametrize(
@@ -100,7 +180,6 @@ async def test_search_assignable_users_malformed_body(client, patch_async_client
     [
         (400, "VALIDATION_ERROR"),
         (401, "AUTH_FAILED"),
-        (404, "ISSUE_NOT_FOUND"),
         (429, "RATE_LIMITED"),
         (500, "JIRA_ERROR"),
     ],
