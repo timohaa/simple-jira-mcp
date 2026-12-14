@@ -278,6 +278,15 @@ async def test_list_boards_normalizes_and_forwards(client_method):
             },
             END_AFTER_START,
         ),
+        (
+            {
+                "board_id": 2,
+                "name": "S1",
+                "start_date": "2026-06-01T09:00:00.000100Z",
+                "end_date": "2026-06-01T09:00:00.000900Z",
+            },
+            END_AFTER_START,
+        ),
     ],
     ids=[
         "board-zero",
@@ -289,6 +298,7 @@ async def test_list_boards_normalizes_and_forwards(client_method):
         "invalid-end",
         "end-before-start",
         "end-equals-start",
+        "end-equals-start-after-ms-truncation",
     ],
 )
 async def test_create_sprint_validation(two_configs, kwargs, message):

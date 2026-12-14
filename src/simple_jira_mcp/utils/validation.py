@@ -125,12 +125,19 @@ def parse_iso_datetime(value: str) -> tuple[datetime, str] | None:
         parsed = datetime.fromisoformat(trimmed)
     except ValueError:
         return None
-    if parsed.tzinfo is None or parsed.utcoffset() is None:
+    offset = parsed.utcoffset()
+    if parsed.tzinfo is None or offset is None:
         return None
-    formatted = parsed.isoformat(timespec="milliseconds")
+    # Jira accepts Z or +-HH:MM offsets only, not sub-minute offsets.
+    if offset.microseconds != 0 or offset.seconds % 60 != 0:
+        return None
+    # Truncate sub-millisecond precision so datetime comparisons match the
+    # millisecond strings sent to Jira.
+    truncated = parsed.replace(microsecond=(parsed.microsecond // 1000) * 1000)
+    formatted = truncated.isoformat(timespec="milliseconds")
     if formatted.endswith("+00:00"):
         formatted = f"{formatted[:-6]}Z"
-    return parsed, formatted
+    return truncated, formatted
 
 
 def validate_limit(limit: int) -> bool:
