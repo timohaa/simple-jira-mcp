@@ -114,6 +114,12 @@ async def test_initial_http_errors(
 async def test_transition_post_errors(
     client, patch_async_client, workflow_transitions, status, body, expected_message
 ):
+    """Errors from the transition POST itself, after a successful lookup.
+
+    The client validates fields against the transition screen before posting,
+    and the sandbox has no transition screens or validators, so Jira cannot be
+    made to reject the POST there. These bodies are built by hand.
+    """
     requests = []
 
     def handler(request):
