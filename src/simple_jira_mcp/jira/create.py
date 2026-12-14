@@ -169,7 +169,10 @@ class CreateOperation(JiraClientBase):
         return None
 
     def _handle_bad_request(self, response: httpx.Response) -> ErrorResponse:
-        """Handle 400 Bad Request response."""
+        """Map a 400 to an issue type, priority, or validation error.
+
+        For issue type and priority errors, the other field errors are appended.
+        """
         errors, detail = self._error_details(response)
         for field, code in (
             ("issuetype", INVALID_ISSUE_TYPE),
@@ -179,7 +182,8 @@ class CreateOperation(JiraClientBase):
                 message = str(errors[field])
                 _, other = self._error_details(response, exclude=field)
                 if other:
-                    message = f"{message.rstrip('.')}. Other errors: {other}."
+                    message = message.rstrip(".")
+                    message += f". Other errors: {other.rstrip('.')}."
                 return error_response(code, message)
         if detail:
             return error_response(VALIDATION_ERROR, detail)

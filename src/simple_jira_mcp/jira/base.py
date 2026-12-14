@@ -245,7 +245,7 @@ class JiraClientBase:
         if names:
             message += f" Valid priorities: {', '.join(names)}."
         if other:
-            message += f" Other errors: {other}."
+            message += f" Other errors: {other.rstrip('.')}."
         return error_response(INVALID_PRIORITY, message)
 
     @staticmethod
