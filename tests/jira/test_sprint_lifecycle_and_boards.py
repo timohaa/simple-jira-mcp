@@ -122,18 +122,6 @@ async def test_start_then_close_recorded_sprint(client, replay):
     }
 
 
-async def test_move_issue_to_backlog_on_recorded_site(client, replay):
-    jira = replay("move_issues_to_backlog")
-
-    result = await client.move_issues_to_backlog(["ONE-1"])
-
-    assert str(jira.requests[0].url) == (
-        "https://example.atlassian.net/rest/agile/1.0/backlog/issue"
-    )
-    assert jira.sent(0) == {"issues": ["ONE-1"]}
-    assert result == {"moved": ["ONE-1"]}
-
-
 async def test_list_boards_paginates_and_forwards_filters(client, replay, monkeypatch):
     """Recorded with a page size of 1, so two kanban boards span two pages."""
     monkeypatch.setattr(agile, "PAGE_SIZE", 1)

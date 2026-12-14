@@ -4,6 +4,18 @@ import httpx
 import pytest
 
 
+async def test_move_issue_to_backlog_on_recorded_site(client, replay):
+    jira = replay("move_issues_to_backlog")
+
+    result = await client.move_issues_to_backlog(["ONE-1"])
+
+    assert str(jira.requests[0].url) == (
+        "https://example.atlassian.net/rest/agile/1.0/backlog/issue"
+    )
+    assert jira.sent(0) == {"issues": ["ONE-1"]}
+    assert result == {"moved": ["ONE-1"]}
+
+
 async def test_move_issues_to_backlog_batches_of_50(client, replay):
     jira = replay(["move_issues_to_backlog"] * 3)
 
