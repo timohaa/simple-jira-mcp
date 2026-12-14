@@ -1,7 +1,7 @@
 ---
 name: markdown-quality-fixer
 description: Finds changed markdown files via git status and fixes all markdownlint warnings and table formatting. Use proactively after creating or modifying .md files and before commits.
-model: haiku
+model: sonnet
 tools: Bash, Read, Edit, Glob, Grep
 ---
 
