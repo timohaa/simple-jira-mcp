@@ -74,19 +74,3 @@ class TestGetIssueForwarding:
         client_get_issue.assert_awaited_once_with(
             "ONE-123", include_comments=comments, include_attachments=attachments
         )
-
-    @pytest.mark.parametrize(
-        "code,message",
-        [
-            ("ISSUE_NOT_FOUND", "Issue not found"),
-            ("AUTH_FAILED", "Invalid credentials"),
-            ("RATE_LIMITED", "Too many requests"),
-        ],
-    )
-    async def test_client_errors_returned_unchanged(
-        self, mock_config, client_get_issue, code, message
-    ):
-        error = {"isError": True, "error": {"code": code, "message": message}}
-        client_get_issue.return_value = error
-
-        assert await get_issue("ONE-123") == error

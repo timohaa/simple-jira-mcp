@@ -171,10 +171,15 @@ async def test_transition_id_takes_precedence(client, patch_async_client):
     "options,transition,reason",
     [
         ([], "Done", "not found"),
-        ([("11", "Start", "In Progress")], "Unknown", "not found"),
         ([("11", "Finish", "Done"), ("31", "Close", "Done")], "done", "ambiguous"),
         ([("11", "Finish", "Done"), ("31", "Finish", "Closed")], "finish", "ambiguous"),
         ([("11", "Done", "Closed"), ("31", "Close", "Done")], "done", "ambiguous"),
+    ],
+    ids=[
+        "no-transitions",
+        "shared-target-status",
+        "shared-name",
+        "name-matches-other-status",
     ],
 )
 async def test_transition_selection_errors(

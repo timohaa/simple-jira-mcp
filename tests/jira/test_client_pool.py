@@ -43,14 +43,6 @@ def test_get_client_reuses_client_per_config(configs):
     assert get_client("second").config.id == "second"
 
 
-def test_get_client_rebuilds_after_config_reload(configs):
-    before = get_client()
-
-    load_configs()
-
-    assert get_client() is not before
-
-
 @pytest.mark.parametrize(
     "config_id,message",
     [

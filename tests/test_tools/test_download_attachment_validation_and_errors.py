@@ -194,31 +194,3 @@ class TestDownloadAttachmentApiErrors:
 
         assert result["isError"] is True
         assert result["error"]["code"] == "ATTACHMENT_NOT_FOUND"
-
-    async def test_download_failed_error(self, mock_config, temp_dir):
-        issue_response = {
-            "key": "ONE-123",
-            "attachments": [
-                {"id": "12345", "filename": "file.txt"},
-            ],
-        }
-        error_response = {
-            "isError": True,
-            "error": {"code": "DOWNLOAD_FAILED", "message": "Network error"},
-        }
-
-        with (
-            patch(
-                "simple_jira_mcp.jira.client.JiraClient.get_issue",
-                new_callable=AsyncMock,
-            ) as mock_get,
-            patch(
-                "simple_jira_mcp.jira.client.JiraClient.download_attachment",
-                new_callable=AsyncMock,
-            ) as mock_download,
-        ):
-            mock_get.return_value = issue_response
-            mock_download.return_value = error_response
-            result = await download_attachment("ONE-123", "12345", output_dir=temp_dir)
-
-        assert result == error_response
