@@ -1,10 +1,9 @@
 """Tests for board listing and sprint lifecycle."""
 
-import json
-
 import httpx
 import pytest
 
+from simple_jira_mcp.jira import agile
 from simple_jira_mcp.jira.client import CreateSprintParams, UpdateSprintParams
 
 RECORDED_SPRINT = {
@@ -135,55 +134,36 @@ async def test_move_issue_to_backlog_on_recorded_site(client, replay):
     assert result == {"moved": ["ONE-1"]}
 
 
-async def test_list_boards_paginates_and_forwards_filters(client, patch_async_client):
-    requests = []
+async def test_list_boards_paginates_and_forwards_filters(client, replay, monkeypatch):
+    """Recorded with a page size of 1, so two kanban boards span two pages."""
+    monkeypatch.setattr(agile, "PAGE_SIZE", 1)
+    jira = replay("list_boards_kanban_two_pages")
 
-    def handler(request):
-        requests.append(request)
-        if request.url.params["startAt"] == "0":
-            return httpx.Response(
-                200,
-                json={
-                    "values": [
-                        {
-                            "id": 1,
-                            "name": "Board A",
-                            "type": "scrum",
-                            "location": {"projectKey": "ONE"},
-                        }
-                    ],
-                    "isLast": False,
-                },
-            )
-        return httpx.Response(
-            200,
-            json={
-                "values": [{"id": 2, "name": "Board B", "type": "simple"}],
-                "isLast": True,
-            },
-        )
+    result = await client.list_boards(project_key="ONE", board_type="kanban")
 
-    patch_async_client(httpx.MockTransport(handler))
-    result = await client.list_boards(project_key="ONE", board_type="scrum")
-
-    assert [dict(r.url.params) for r in requests] == [
+    assert [dict(r.url.params) for r in jira.requests] == [
         {
             "projectKeyOrId": "ONE",
-            "type": "scrum",
-            "startAt": "0",
-            "maxResults": "50",
-        },
-        {
-            "projectKeyOrId": "ONE",
-            "type": "scrum",
-            "startAt": "1",
-            "maxResults": "50",
-        },
+            "type": "kanban",
+            "startAt": start,
+            "maxResults": "1",
+        }
+        for start in ("0", "1")
     ]
     assert result == {
         "boards": [
-            {"id": 1, "name": "Board A", "type": "scrum", "project_key": "ONE"},
-            {"id": 2, "name": "Board B", "type": "simple", "project_key": None},
+            {
+                "id": 3,
+                "name": "MCP Fixture Kanban 1",
+                "type": "kanban",
+                "project_key": "ONE",
+            },
+            {
+                "id": 4,
+                "name": "MCP Fixture Kanban 2",
+                "type": "kanban",
+                "project_key": "ONE",
+            },
         ]
     }
 
@@ -254,36 +234,27 @@ async def test_create_and_update_sprint_malformed_body(
     }
 
 
-async def test_start_and_close_sprint_error_mapping(client, patch_async_client):
-    sent = []
+async def test_start_and_close_sprint_error_mapping(client, replay):
+    jira = replay(["close_future_sprint_rejected", "start_closed_sprint_rejected"])
 
-    def handler(request):
-        sent.append((request.method, request.url.path, json.loads(request.content)))
-        return httpx.Response(400, json={"errorMessages": ["Sprint cannot transition"]})
-
-    patch_async_client(httpx.MockTransport(handler))
+    closed = await client.close_sprint(5)
     started = await client.start_sprint(
-        7, start_date="2026-06-01T09:00:00.000Z", end_date="2026-06-15T17:00:00.000Z"
+        5, start_date="2026-12-01T09:00:00.000Z", end_date="2026-12-15T17:00:00.000Z"
     )
-    closed = await client.close_sprint(7)
 
-    assert started["error"] == {
-        "code": "VALIDATION_ERROR",
-        "message": "Sprint cannot transition",
-    }
     assert closed["error"] == {
         "code": "VALIDATION_ERROR",
-        "message": "Sprint cannot transition",
+        "message": "Transitioning from FUTURE state to CLOSED state is not supported",
     }
-    assert sent == [
-        (
-            "POST",
-            "/rest/agile/1.0/sprint/7",
-            {
-                "startDate": "2026-06-01T09:00:00.000Z",
-                "endDate": "2026-06-15T17:00:00.000Z",
-                "state": "active",
-            },
-        ),
-        ("POST", "/rest/agile/1.0/sprint/7", {"state": "closed"}),
+    assert started["error"] == {
+        "code": "VALIDATION_ERROR",
+        "message": "Transitioning from CLOSED state to ACTIVE state is not supported",
+    }
+    assert [jira.sent(0), jira.sent(1)] == [
+        {"state": "closed"},
+        {
+            "startDate": "2026-12-01T09:00:00.000Z",
+            "endDate": "2026-12-15T17:00:00.000Z",
+            "state": "active",
+        },
     ]

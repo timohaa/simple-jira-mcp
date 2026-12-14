@@ -3,6 +3,8 @@
 import httpx
 import pytest
 
+from simple_jira_mcp.jira import agile
+
 
 def _sprint(sprint_id, state="active"):
     return {
@@ -15,118 +17,79 @@ def _sprint(sprint_id, state="active"):
     }
 
 
-async def test_list_sprints_by_board(client, patch_async_client):
-    requests = []
+RECORDED_FUTURE_SPRINTS = [
+    {
+        "id": 3,
+        "name": "ONE Sprint 1",
+        "state": "future",
+        "startDate": None,
+        "endDate": None,
+        "completeDate": None,
+        "goal": None,
+        "boardId": 2,
+    },
+    {
+        "id": 5,
+        "name": "MCP Fixture Sprint Updated",
+        "state": "future",
+        "startDate": "2026-12-01T09:00:00.000Z",
+        "endDate": "2026-12-15T17:00:00.000Z",
+        "completeDate": None,
+        "goal": "Updated fixture goal",
+        "boardId": 2,
+    },
+]
 
-    def handler(request):
-        requests.append(request)
-        return httpx.Response(200, json={"values": [_sprint(5)], "isLast": True})
 
-    patch_async_client(httpx.MockTransport(handler))
+async def test_list_sprints_by_board(client, replay):
+    jira = replay("list_sprints_by_board")
+
     result = await client.list_sprints(
-        project_key=None, board_id=3, states=["active", "future"]
+        project_key=None, board_id=2, states=["active", "future"]
     )
 
-    assert len(requests) == 1
-    assert requests[0].url.path == "/rest/agile/1.0/board/3/sprint"
-    params = dict(requests[0].url.params)
+    assert len(jira.requests) == 1
+    assert jira.requests[0].url.path == "/rest/agile/1.0/board/2/sprint"
+    params = dict(jira.requests[0].url.params)
     assert params["state"] == "active,future"
     assert params["startAt"] == "0"
-    assert requests[0].headers["authorization"].startswith("Basic ")
+    assert jira.requests[0].headers["authorization"].startswith("Basic ")
+    assert result == {
+        "sprints": [{**sprint, "boardName": None} for sprint in RECORDED_FUTURE_SPRINTS]
+    }
+
+
+async def test_list_sprints_by_project_paginates_and_skips_kanban_boards(
+    client, replay, monkeypatch
+):
+    """Recorded with a page size of 1: three boards, two of them kanban."""
+    monkeypatch.setattr(agile, "PAGE_SIZE", 1)
+    jira = replay("list_sprints_paged_with_kanban_boards")
+
+    result = await client.list_sprints(
+        project_key="ONE", board_id=None, states=["active", "future"]
+    )
+
+    assert [(r.url.path, r.url.params["startAt"]) for r in jira.requests] == [
+        ("/rest/agile/1.0/board", "0"),
+        ("/rest/agile/1.0/board", "1"),
+        ("/rest/agile/1.0/board", "2"),
+        ("/rest/agile/1.0/board/2/sprint", "0"),
+        ("/rest/agile/1.0/board/2/sprint", "1"),
+        ("/rest/agile/1.0/board/3/sprint", "0"),
+        ("/rest/agile/1.0/board/4/sprint", "0"),
+    ]
     assert result == {
         "sprints": [
-            {
-                "id": 5,
-                "name": "Sprint 5",
-                "state": "active",
-                "startDate": "2026-10-01T08:00:00.000Z",
-                "endDate": "2026-10-15T08:00:00.000Z",
-                "completeDate": None,
-                "goal": None,
-                "boardId": 3,
-                "boardName": None,
-            }
+            {**sprint, "boardName": "ONE board"} for sprint in RECORDED_FUTURE_SPRINTS
         ]
     }
 
 
-async def test_list_sprints_by_project_paginates(client, patch_async_client):
-    paths = []
+async def test_list_sprints_explicit_board_without_sprints_errors(client, replay):
+    replay("list_sprints_kanban_board")
 
-    def handler(request):
-        paths.append((request.url.path, request.url.params.get("startAt")))
-        path = request.url.path
-        start = request.url.params["startAt"]
-        if path == "/rest/agile/1.0/board":
-            assert request.url.params["projectKeyOrId"] == "ONE"
-            if start == "0":
-                return httpx.Response(
-                    200,
-                    json={"values": [{"id": 1, "name": "A"}], "isLast": False},
-                )
-            return httpx.Response(
-                200, json={"values": [{"id": 2, "name": "B"}], "isLast": True}
-            )
-        if path == "/rest/agile/1.0/board/1/sprint":
-            if start == "0":
-                return httpx.Response(
-                    200, json={"values": [_sprint(10)], "isLast": False}
-                )
-            return httpx.Response(
-                200, json={"values": [_sprint(11, "future")], "isLast": True}
-            )
-        return httpx.Response(200, json={"values": [_sprint(20)], "isLast": True})
-
-    patch_async_client(httpx.MockTransport(handler))
-    result = await client.list_sprints(
-        project_key="ONE", board_id=None, states=["active"]
-    )
-
-    assert [(s["id"], s["boardId"], s["boardName"]) for s in result["sprints"]] == [
-        (10, 1, "A"),
-        (11, 1, "A"),
-        (20, 2, "B"),
-    ]
-    assert ("/rest/agile/1.0/board", "1") in paths
-    assert ("/rest/agile/1.0/board/1/sprint", "1") in paths
-
-
-async def test_list_sprints_skips_boards_without_sprints(client, patch_async_client):
-    def handler(request):
-        path = request.url.path
-        if path == "/rest/agile/1.0/board":
-            return httpx.Response(
-                200,
-                json={
-                    "values": [{"id": 1, "name": "Kanban"}, {"id": 2, "name": "Scrum"}],
-                    "isLast": True,
-                },
-            )
-        if path.endswith("/board/1/sprint"):
-            return httpx.Response(
-                400, json={"errorMessages": ["The board does not support sprints"]}
-            )
-        return httpx.Response(200, json={"values": [_sprint(7)], "isLast": True})
-
-    patch_async_client(httpx.MockTransport(handler))
-    result = await client.list_sprints(
-        project_key="ONE", board_id=None, states=["active"]
-    )
-
-    assert [s["id"] for s in result["sprints"]] == [7]
-
-
-async def test_list_sprints_explicit_board_without_sprints_errors(
-    client, patch_async_client
-):
-    patch_async_client(
-        httpx.MockTransport(
-            lambda request: httpx.Response(
-                400, json={"errorMessages": ["The board does not support sprints"]}
-            )
-        )
-    )
-    result = await client.list_sprints(project_key=None, board_id=1, states=["active"])
+    result = await client.list_sprints(project_key=None, board_id=3, states=["active"])
 
     assert result["error"] == {
         "code": "VALIDATION_ERROR",
@@ -134,17 +97,16 @@ async def test_list_sprints_explicit_board_without_sprints_errors(
     }
 
 
-async def test_list_sprints_no_boards(client, patch_async_client):
-    patch_async_client(
-        httpx.MockTransport(
-            lambda request: httpx.Response(200, json={"values": [], "isLast": True})
-        )
-    )
+async def test_list_sprints_no_boards(client, replay):
+    """MCPNB was a temporary business project, which has no boards."""
+    jira = replay("list_sprints_no_boards")
+
     result = await client.list_sprints(
-        project_key="ONE", board_id=None, states=["active"]
+        project_key="MCPNB", board_id=None, states=["active"]
     )
 
     assert result == {"sprints": []}
+    assert len(jira.requests) == 1
 
 
 @pytest.mark.parametrize(

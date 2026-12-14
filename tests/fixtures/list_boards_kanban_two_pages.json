@@ -1,0 +1,76 @@
+[
+  {
+    "request": {
+      "body": null,
+      "method": "GET",
+      "url": "https://example.atlassian.net/rest/agile/1.0/board?projectKeyOrId=ONE&type=kanban&startAt=0&maxResults=1"
+    },
+    "response": {
+      "body": {
+        "isLast": false,
+        "maxResults": 1,
+        "startAt": 0,
+        "total": 2,
+        "values": [
+          {
+            "id": 3,
+            "isPrivate": false,
+            "location": {
+              "avatarURI": "https://example.atlassian.net/rest/api/2/universal_avatar/view/type/project/avatar/10408?size=small",
+              "displayName": "User 1",
+              "name": "Project One",
+              "projectId": 10001,
+              "projectKey": "ONE",
+              "projectName": "Project One",
+              "projectTypeKey": "software"
+            },
+            "name": "MCP Fixture Kanban 1",
+            "self": "https://example.atlassian.net/rest/agile/1.0/board/3",
+            "type": "kanban"
+          }
+        ]
+      },
+      "headers": {
+        "content-type": "application/json;charset=UTF-8"
+      },
+      "status": 200
+    }
+  },
+  {
+    "request": {
+      "body": null,
+      "method": "GET",
+      "url": "https://example.atlassian.net/rest/agile/1.0/board?projectKeyOrId=ONE&type=kanban&startAt=1&maxResults=1"
+    },
+    "response": {
+      "body": {
+        "isLast": true,
+        "maxResults": 1,
+        "startAt": 1,
+        "total": 2,
+        "values": [
+          {
+            "id": 4,
+            "isPrivate": false,
+            "location": {
+              "avatarURI": "https://example.atlassian.net/rest/api/2/universal_avatar/view/type/project/avatar/10408?size=small",
+              "displayName": "User 1",
+              "name": "Project One",
+              "projectId": 10001,
+              "projectKey": "ONE",
+              "projectName": "Project One",
+              "projectTypeKey": "software"
+            },
+            "name": "MCP Fixture Kanban 2",
+            "self": "https://example.atlassian.net/rest/agile/1.0/board/4",
+            "type": "kanban"
+          }
+        ]
+      },
+      "headers": {
+        "content-type": "application/json;charset=UTF-8"
+      },
+      "status": 200
+    }
+  }
+]

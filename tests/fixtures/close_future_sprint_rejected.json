@@ -1,0 +1,23 @@
+[
+  {
+    "request": {
+      "body": {
+        "state": "closed"
+      },
+      "method": "POST",
+      "url": "https://example.atlassian.net/rest/agile/1.0/sprint/5"
+    },
+    "response": {
+      "body": {
+        "errorMessages": [
+          "Transitioning from FUTURE state to CLOSED state is not supported"
+        ],
+        "errors": {}
+      },
+      "headers": {
+        "content-type": "application/json;charset=UTF-8"
+      },
+      "status": 400
+    }
+  }
+]

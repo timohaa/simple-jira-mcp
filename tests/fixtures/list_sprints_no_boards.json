@@ -1,0 +1,22 @@
+[
+  {
+    "request": {
+      "body": null,
+      "method": "GET",
+      "url": "https://example.atlassian.net/rest/agile/1.0/board?projectKeyOrId=MCPNB&startAt=0&maxResults=50"
+    },
+    "response": {
+      "body": {
+        "isLast": true,
+        "maxResults": 50,
+        "startAt": 0,
+        "total": 0,
+        "values": []
+      },
+      "headers": {
+        "content-type": "application/json;charset=UTF-8"
+      },
+      "status": 200
+    }
+  }
+]

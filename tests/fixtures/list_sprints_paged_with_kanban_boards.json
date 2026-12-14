@@ -1,0 +1,212 @@
+[
+  {
+    "request": {
+      "body": null,
+      "method": "GET",
+      "url": "https://example.atlassian.net/rest/agile/1.0/board?projectKeyOrId=ONE&startAt=0&maxResults=1"
+    },
+    "response": {
+      "body": {
+        "isLast": false,
+        "maxResults": 1,
+        "startAt": 0,
+        "total": 3,
+        "values": [
+          {
+            "id": 2,
+            "isPrivate": false,
+            "location": {
+              "avatarURI": "https://example.atlassian.net/rest/api/2/universal_avatar/view/type/project/avatar/10408?size=small",
+              "displayName": "User 1",
+              "name": "Project One",
+              "projectId": 10001,
+              "projectKey": "ONE",
+              "projectName": "Project One",
+              "projectTypeKey": "software"
+            },
+            "name": "ONE board",
+            "self": "https://example.atlassian.net/rest/agile/1.0/board/2",
+            "type": "simple"
+          }
+        ]
+      },
+      "headers": {
+        "content-type": "application/json;charset=UTF-8"
+      },
+      "status": 200
+    }
+  },
+  {
+    "request": {
+      "body": null,
+      "method": "GET",
+      "url": "https://example.atlassian.net/rest/agile/1.0/board?projectKeyOrId=ONE&startAt=1&maxResults=1"
+    },
+    "response": {
+      "body": {
+        "isLast": false,
+        "maxResults": 1,
+        "startAt": 1,
+        "total": 3,
+        "values": [
+          {
+            "id": 3,
+            "isPrivate": false,
+            "location": {
+              "avatarURI": "https://example.atlassian.net/rest/api/2/universal_avatar/view/type/project/avatar/10408?size=small",
+              "displayName": "User 1",
+              "name": "Project One",
+              "projectId": 10001,
+              "projectKey": "ONE",
+              "projectName": "Project One",
+              "projectTypeKey": "software"
+            },
+            "name": "MCP Fixture Kanban 1",
+            "self": "https://example.atlassian.net/rest/agile/1.0/board/3",
+            "type": "kanban"
+          }
+        ]
+      },
+      "headers": {
+        "content-type": "application/json;charset=UTF-8"
+      },
+      "status": 200
+    }
+  },
+  {
+    "request": {
+      "body": null,
+      "method": "GET",
+      "url": "https://example.atlassian.net/rest/agile/1.0/board?projectKeyOrId=ONE&startAt=2&maxResults=1"
+    },
+    "response": {
+      "body": {
+        "isLast": true,
+        "maxResults": 1,
+        "startAt": 2,
+        "total": 3,
+        "values": [
+          {
+            "id": 4,
+            "isPrivate": false,
+            "location": {
+              "avatarURI": "https://example.atlassian.net/rest/api/2/universal_avatar/view/type/project/avatar/10408?size=small",
+              "displayName": "User 1",
+              "name": "Project One",
+              "projectId": 10001,
+              "projectKey": "ONE",
+              "projectName": "Project One",
+              "projectTypeKey": "software"
+            },
+            "name": "MCP Fixture Kanban 2",
+            "self": "https://example.atlassian.net/rest/agile/1.0/board/4",
+            "type": "kanban"
+          }
+        ]
+      },
+      "headers": {
+        "content-type": "application/json;charset=UTF-8"
+      },
+      "status": 200
+    }
+  },
+  {
+    "request": {
+      "body": null,
+      "method": "GET",
+      "url": "https://example.atlassian.net/rest/agile/1.0/board/2/sprint?state=active%2Cfuture&startAt=0&maxResults=1"
+    },
+    "response": {
+      "body": {
+        "isLast": false,
+        "maxResults": 1,
+        "startAt": 0,
+        "total": 2,
+        "values": [
+          {
+            "createdDate": "2026-11-11T09:15:21.825Z",
+            "id": 3,
+            "name": "ONE Sprint 1",
+            "originBoardId": 2,
+            "self": "https://example.atlassian.net/rest/agile/1.0/sprint/3",
+            "state": "future"
+          }
+        ]
+      },
+      "headers": {
+        "content-type": "application/json;charset=UTF-8"
+      },
+      "status": 200
+    }
+  },
+  {
+    "request": {
+      "body": null,
+      "method": "GET",
+      "url": "https://example.atlassian.net/rest/agile/1.0/board/2/sprint?state=active%2Cfuture&startAt=1&maxResults=1"
+    },
+    "response": {
+      "body": {
+        "isLast": true,
+        "maxResults": 1,
+        "startAt": 1,
+        "total": 2,
+        "values": [
+          {
+            "createdDate": "2026-12-14T11:37:27.251Z",
+            "endDate": "2026-12-15T17:00:00.000Z",
+            "goal": "Updated fixture goal",
+            "id": 5,
+            "name": "MCP Fixture Sprint Updated",
+            "originBoardId": 2,
+            "self": "https://example.atlassian.net/rest/agile/1.0/sprint/5",
+            "startDate": "2026-12-01T09:00:00.000Z",
+            "state": "future"
+          }
+        ]
+      },
+      "headers": {
+        "content-type": "application/json;charset=UTF-8"
+      },
+      "status": 200
+    }
+  },
+  {
+    "request": {
+      "body": null,
+      "method": "GET",
+      "url": "https://example.atlassian.net/rest/agile/1.0/board/3/sprint?state=active%2Cfuture&startAt=0&maxResults=1"
+    },
+    "response": {
+      "body": {
+        "errorMessages": [
+          "The board does not support sprints"
+        ],
+        "errors": {}
+      },
+      "headers": {
+        "content-type": "application/json;charset=UTF-8"
+      },
+      "status": 400
+    }
+  },
+  {
+    "request": {
+      "body": null,
+      "method": "GET",
+      "url": "https://example.atlassian.net/rest/agile/1.0/board/4/sprint?state=active%2Cfuture&startAt=0&maxResults=1"
+    },
+    "response": {
+      "body": {
+        "errorMessages": [
+          "The board does not support sprints"
+        ],
+        "errors": {}
+      },
+      "headers": {
+        "content-type": "application/json;charset=UTF-8"
+      },
+      "status": 400
+    }
+  }
+]

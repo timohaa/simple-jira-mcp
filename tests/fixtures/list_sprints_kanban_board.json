@@ -1,0 +1,21 @@
+[
+  {
+    "request": {
+      "body": null,
+      "method": "GET",
+      "url": "https://example.atlassian.net/rest/agile/1.0/board/3/sprint?state=active&startAt=0&maxResults=50"
+    },
+    "response": {
+      "body": {
+        "errorMessages": [
+          "The board does not support sprints"
+        ],
+        "errors": {}
+      },
+      "headers": {
+        "content-type": "application/json;charset=UTF-8"
+      },
+      "status": 400
+    }
+  }
+]

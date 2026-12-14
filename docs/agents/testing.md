@@ -29,6 +29,16 @@ apply here.
   creates and deletes a temporary sprint on a Scrum or simple board. If that
   board has no active sprint, it starts and closes the temporary one. Run it
   only against a sandbox project. Ask the user before calling a live Jira.
+  The sandbox config and its usage line are in `.env.sandbox` (gitignored).
+- Pass `--only <scenario> ...` to write just the named fixtures. Every
+  scenario still runs, but the other files keep their IDs and timestamps.
+- Board and sprint listings are recorded too, in
+  `tests/fixtures/board_scenarios.py`. The recorder creates two kanban boards in the project and a business
+  project `MCPNB`, which has no boards. It deletes them after recording.
+  Paged listings are recorded with `agile.PAGE_SIZE` set to 1, so their
+  tests set it to 1 as well.
+- Rejected sprint transitions are recorded as well: closing a future sprint
+  and starting a closed one.
 - The recorder scrubs the site, project key, issue keys and user identities.
   Board, sprint, status and priority names stay as recorded, so read every
   new file before committing it. Re-recording changes IDs and timestamps, so

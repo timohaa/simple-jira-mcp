@@ -1,0 +1,42 @@
+[
+  {
+    "request": {
+      "body": null,
+      "method": "GET",
+      "url": "https://example.atlassian.net/rest/agile/1.0/board/2/sprint?state=active%2Cfuture&startAt=0&maxResults=50"
+    },
+    "response": {
+      "body": {
+        "isLast": true,
+        "maxResults": 50,
+        "startAt": 0,
+        "total": 2,
+        "values": [
+          {
+            "createdDate": "2026-11-11T09:15:21.825Z",
+            "id": 3,
+            "name": "ONE Sprint 1",
+            "originBoardId": 2,
+            "self": "https://example.atlassian.net/rest/agile/1.0/sprint/3",
+            "state": "future"
+          },
+          {
+            "createdDate": "2026-12-14T11:37:27.251Z",
+            "endDate": "2026-12-15T17:00:00.000Z",
+            "goal": "Updated fixture goal",
+            "id": 5,
+            "name": "MCP Fixture Sprint Updated",
+            "originBoardId": 2,
+            "self": "https://example.atlassian.net/rest/agile/1.0/sprint/5",
+            "startDate": "2026-12-01T09:00:00.000Z",
+            "state": "future"
+          }
+        ]
+      },
+      "headers": {
+        "content-type": "application/json;charset=UTF-8"
+      },
+      "status": 200
+    }
+  }
+]

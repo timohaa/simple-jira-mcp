@@ -4,6 +4,7 @@ import logging
 
 from simple_jira_mcp.jira.client import CreateSprintParams, UpdateSprintParams
 from simple_jira_mcp.utils.errors import is_error
+from tests.fixtures.board_scenarios import record_board_listing_scenarios
 
 logger = logging.getLogger("record")
 
@@ -64,17 +65,15 @@ async def record_agile_scenarios(session, keys):
         async with session.scenario("move_issues_to_backlog"):
             await client.move_issues_to_backlog([key])
 
+        await record_board_listing_scenarios(session, sprint_board["id"])
+
         existing_sprints = [] if is_error(sprints) else sprints.get("sprints", [])
         has_active = any(
             s.get("boardId") == sprint_board["id"] and s.get("state") == "active"
             for s in existing_sprints
         )
         if not has_active:
-            async with session.scenario("start_sprint"):
-                started = await client.start_sprint(created_sprint_id)
-            if not is_error(started):
-                async with session.scenario("close_sprint"):
-                    await client.close_sprint(created_sprint_id)
+            await record_sprint_state_scenarios(session, created_sprint_id)
         else:
             logger.warning(
                 "board %s already has an active sprint: start/close not recorded",
@@ -91,3 +90,22 @@ async def record_agile_scenarios(session, keys):
                     created_sprint_id,
                     response.status_code,
                 )
+
+
+async def record_sprint_state_scenarios(session, sprint_id):
+    """Record start and close of a future sprint and the transitions Jira rejects."""
+    client = session.client
+    async with session.scenario("close_future_sprint_rejected"):
+        await client.close_sprint(sprint_id)
+    async with session.scenario("start_sprint"):
+        started = await client.start_sprint(sprint_id)
+    if is_error(started):
+        return
+    async with session.scenario("close_sprint"):
+        await client.close_sprint(sprint_id)
+    async with session.scenario("start_closed_sprint_rejected"):
+        await client.start_sprint(
+            sprint_id,
+            start_date="2026-12-01T09:00:00.000Z",
+            end_date="2026-12-15T17:00:00.000Z",
+        )
