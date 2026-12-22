@@ -9,6 +9,8 @@ and the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-22
+
 ### Changed
 
 - Every tool schema sets `additionalProperties: false`, and a call with an
@@ -16,6 +18,11 @@ and the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 - `transition_issue` is annotated as destructive and non-idempotent, and
   `move_issues_to_sprint` and `move_issues_to_backlog` as destructive and
   idempotent, so clients can ask before running them
+
+### Fixed
+
+- Jira error messages that append `Other errors: ...` no longer end in a double
+  period
 
 ## [0.11.1] - 2026-12-14
 
