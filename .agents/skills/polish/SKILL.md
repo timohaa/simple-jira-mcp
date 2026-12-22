@@ -15,7 +15,7 @@ Announce each step, wait for it, and summarize what it fixed, passed or skipped.
 | 1b   | `test-quality-enforcer`               | Audit and prune the whole test suite on step 1's green run; it checks each prune with `./check.sh -c`.                                                                            |
 | 2    | `standards-enforcer`                  | Fix standards violations; it self-verifies with scoped tests plus one full `./check.sh` if it edits.                                                                              |
 | 3    | `comment-fixer` ∥ `docs-reality-sync` | Launch both in one message; they edit disjoint files (`src/**/*.py` vs `*.md`). Tell docs-reality-sync to use its default changed-scope mode.                                     |
-| 4    | `agents-md-enforcer` (conditional)    | Run only if `AGENTS.md`, `GEMINI.md` or a `docs/agents/` topic file appears in `git status`/`git diff` or was edited in step 3. Otherwise record "skipped — AGENTS.md unchanged". |
+| 4    | `agents-md-enforcer` (conditional)    | Run only if `AGENTS.md` or `GEMINI.md` appears in `git status`/`git diff` or was edited in step 3. Otherwise record "skipped — AGENTS.md unchanged". |
 | 5    | you, inline                           | Final verification, below.                                                                                                                                                        |
 
 Put this line in every agent's prompt: "If you make no file changes, do not

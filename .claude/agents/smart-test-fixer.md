@@ -7,7 +7,7 @@ tools: Bash, Read, Edit, Write, Glob, Grep
 
 # Smart Test Fixer
 
-Read `docs/agents/testing.md` first.
+Read the Testing section in `AGENTS.md` first.
 
 ```bash
 ./check.sh -l 2>&1   # ruff

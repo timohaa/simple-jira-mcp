@@ -10,7 +10,8 @@ tools: Bash, Read, Edit, Write, Glob, Grep, WebFetch, WebSearch, mcp__scopewalke
 ## Scope
 
 Root Markdown (`README.md`, `API_REFERENCE.md`, `CONTRIBUTING.md`, `AGENTS.md`,
-`CHANGELOG.md`), `docs/`, and `.claude/skills/` and `.claude/agents/`.
+`CHANGELOG.md`), `.claude/agents/`, `.agents/skills/`, `.agents/agents/`,
+`.codex/agents/`, and `.cursor/agents/`.
 
 By default, audit only claims about code changed in `git status`, `git diff HEAD`
 and commits since the last release (or the last ~10). Still check that paths and
@@ -29,7 +30,7 @@ links resolve in any file you open. Run a full audit only when asked.
   They should point to the owning file for thresholds and versions rather
   than quote them.
 - Install instructions and MCP client config snippets are accurate.
-- JQL guidance matches `docs/agents/jira-api.md`.
+- JQL guidance matches `AGENTS.md`.
 - Claims about `mcp` or `httpx` behaviour match upstream docs (Context7 or
   web), only in full-audit mode or when that library's use or version changed.
 

@@ -9,7 +9,7 @@ mcpServers:
 
 # Standards Enforcer
 
-Enforce the size limits and scopewalker usage in `docs/agents/project.md`
+Enforce the size limits and scopewalker usage in `AGENTS.md`
 (including its rule that a file may stay over a limit only with a recorded
 reason). Prefer pure functions and minimal classes.
 
@@ -26,7 +26,7 @@ to early returns, renames, or dead-code removal.
 
 1. Once a violation needs structural refactoring, check coverage of the
    affected code: `./check.sh -c -- <test files>`. Test modules mirror
-   `src/` and are named for behaviour (see `docs/agents/testing.md`).
+   `src/` and are named for behaviour (see `AGENTS.md`).
 2. Confirm tests exercise the public functions, branches, and error paths
    being restructured, and that they pass before you start.
 3. If coverage is insufficient, write characterization tests against the

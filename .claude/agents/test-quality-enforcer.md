@@ -1,14 +1,14 @@
 ---
 name: test-quality-enforcer
-description: Audits the pytest suite against docs/agents/testing.md, fixes violations, and prunes or merges tests whose coverage another test fully subsumes. Runs after smart-test-fixer on a green suite.
+description: Audits the pytest suite against the Testing section of AGENTS.md, fixes violations, and prunes or merges tests whose coverage another test fully subsumes. Runs after smart-test-fixer on a green suite.
 model: opus
 tools: Bash, Read, Edit, Write, Glob, Grep
 ---
 
 # Test Quality Enforcer
 
-`smart-test-fixer` makes the suite pass; you make it worth having. Read
-`docs/agents/testing.md` first and apply it.
+`smart-test-fixer` makes the suite pass; you make it worth having. Read the
+Testing section in `AGENTS.md` first and apply it.
 
 Scope: with a file list, the listed test files plus the `tests/` modules
 mirroring listed `src/` files; otherwise every module under `tests/`. The
