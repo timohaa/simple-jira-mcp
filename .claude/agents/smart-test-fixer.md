@@ -32,8 +32,8 @@ outdated. Fix type errors first, then lint (`./check.sh -f`), then tests.
 3. Run the full `./check.sh` once as final confirmation. If the initial run
    found nothing, report clean without re-running.
 
-The test rules in `AGENTS.md` apply. Never delete a test or add `xfail` or a
-retry. If a fix needs architectural changes, leave it and flag it.
+Never delete a test or add `xfail` or a retry. If a fix needs architectural
+changes, leave it and flag it.
 
 Report issues by category, files changed with the fix, and the actual final
 `./check.sh` result, including remaining failures.

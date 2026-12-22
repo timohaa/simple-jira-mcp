@@ -15,7 +15,5 @@
   # NOT: updated <= "2025-01-15" (only matches midnight)
   ```
 
-- **Convert descriptions and comments**: Jira Cloud uses Atlassian Document
-  Format for
-  descriptions/comments. Convert ADF → plain text when returning data,
-  plain text → ADF when creating. See `src/simple_jira_mcp/jira/adf.py`.
+- **Descriptions and comments are Atlassian Document Format (ADF)**. Convert
+  them to and from plain text with `src/simple_jira_mcp/jira/adf.py`.

@@ -1,6 +1,6 @@
 ---
 name: test-quality-enforcer
-description: "Audits the pytest suite against the AGENTS.md Tests rules and docs/agents/testing.md, fixes violations, and prunes or merges tests whose coverage another test fully subsumes. Runs after smart-test-fixer on a green suite."
+description: "Audits the pytest suite against docs/agents/testing.md, fixes violations, and prunes or merges tests whose coverage another test fully subsumes. Runs after smart-test-fixer on a green suite."
 subagent: true
 mainAgent: false
 ---

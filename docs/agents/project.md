@@ -1,14 +1,5 @@
 # Project
 
-MCP server providing Jira Cloud integration for AI agents via stdio transport.
-See `API_REFERENCE.md` for
-tool schemas, error codes, and JQL patterns.
-
-## Commands
-
-`./check.sh` runs lint, mypy and the tests; `./check.sh -h` lists the flags
-that run one of them, coverage or the lint auto-fix.
-
 ## Size limits
 
 Run `check_thresholds` (scopewalker MCP tool) before committing to enforce
@@ -27,19 +18,18 @@ Install once (needs `tokei`, e.g. `brew install tokei`):
 `claude mcp add --scope user scopewalker -- npx -y scopewalker-mcp`.
 Source and docs: <https://github.com/timohaa/scopewalker-mcp>
 
-## Behavior
+## Releases
 
-- **Never create `_enhanced`, `_v2`, or `_new` duplicate file variants** —
-  edit the original file.
-- **Do not bump the version.** Leave `version` in `pyproject.toml` unchanged
-  and add no dated release heading to `CHANGELOG.md`, even for a `feat` or a
-  breaking change. Record user-visible changes under `## [Unreleased]`.
-  Cut a release only when the user asks for one, as a separate
-  `chore: Release vX.Y.Z` commit.
+**Do not bump the version.** Leave `version` in `pyproject.toml` unchanged
+and add no dated release heading to `CHANGELOG.md`, even for a `feat` or a
+breaking change. Record user-visible changes under `## [Unreleased]`.
+Cut a release only when the user asks for one, as a separate
+`chore: Release vX.Y.Z` commit.
 
-Prefer LSP over Grep/Read for code navigation (`workspaceSymbol`,
-`findReferences`, `goToDefinition`, `hover`). Use Grep only for text/pattern
-searches.
+## Code navigation
+
+Prefer LSP over Grep/Read for symbols and references. Use Grep for text and
+pattern searches.
 
 ## Adding a tool
 
@@ -67,8 +57,3 @@ return the payload built by `error_response()` in
 the protocol `is_error` flag set, keeping the JSON body as content.
 Schema violations are rejected by the SDK before the tool function runs.
 Full error code reference: `API_REFERENCE.md`.
-
-## Security
-
-- Never log or expose API tokens
-- Sanitize attachment filenames (prevent directory traversal)
