@@ -130,6 +130,22 @@ async def test_transition_payload_and_result(
     }
 
 
+async def test_screen_field_defaults_to_set_when_operations_are_absent(
+    client, replay, workflow_transitions
+):
+    """The sandbox has no transition screens, so supply the field metadata."""
+    workflow_transitions[0]["fields"] = {"customfield_10001": {"name": "Note"}}
+    body = {"transitions": workflow_transitions}
+    jira = replay("transition_issue", {0: httpx.Response(200, json=body)})
+
+    await client.transition_issue("ONE-1", "11", fields={"customfield_10001": "Ready"})
+
+    assert jira.sent(1) == {
+        "transition": {"id": "11"},
+        "fields": {"customfield_10001": "Ready"},
+    }
+
+
 async def test_separate_comment_failure_after_transition(
     client, patch_async_client, workflow_transitions
 ):

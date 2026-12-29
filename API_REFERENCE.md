@@ -212,9 +212,11 @@ Example inputs:
   `comment`. Otherwise, the tool posts it afterwards to
   `POST /rest/api/3/issue/{key}/comment`.
 - Fields: `resolution` becomes `fields.resolution: {"name": resolution}`.
-  Supplied fields must appear in the selected transition's screen metadata and
-  support the `set` operation. Unsupported fields return `VALIDATION_ERROR`
-  before posting. Supply resolution either directly or in `fields`, never both.
+  Each supplied field must appear in the selected transition's screen metadata.
+  If Jira lists `operations` for a field, the list must include `set`.
+  If Jira omits `operations`, the tool assumes the field supports `set`.
+  Unsupported fields return `VALIDATION_ERROR` before posting.
+  Supply resolution either directly or in `fields`, never both.
   Jira validates required fields, defaults, allowed values, and workflow rules.
   See [Atlassian's transition API](https://developer.atlassian.com/cloud/jira/platform/rest/v3/api-group-issues/#api-rest-api-3-issue-issueidorkey-transitions-post).
 - Returns: `{"key": str, "status": str, "resolution": str | null,

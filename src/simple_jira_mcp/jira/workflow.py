@@ -20,6 +20,14 @@ from simple_jira_mcp.utils.errors import (
 )
 
 
+def _can_set_field(metadata: object) -> bool:
+    """Allow setting a screen field by default when its operations are omitted."""
+    if not isinstance(metadata, dict):
+        return False
+    operations = metadata.get("operations", ["set"])
+    return isinstance(operations, list) and "set" in operations
+
+
 class WorkflowOperation(JiraClientBase):
     """Handle issue workflow changes and comments."""
 
@@ -176,13 +184,10 @@ class WorkflowOperation(JiraClientBase):
                     VALIDATION_ERROR, "Specify resolution either directly or in fields"
                 )
             values["resolution"] = {"name": resolution.strip()}
-        screen_fields = selected["fields"]
         settable = {
             key
-            for key, metadata in screen_fields.items()
-            if isinstance(metadata, dict)
-            and isinstance(operations := metadata.get("operations", ["set"]), list)
-            and "set" in operations
+            for key, metadata in selected["fields"].items()
+            if _can_set_field(metadata)
         }
         unsupported = [key for key in values if key not in settable]
         if unsupported:
