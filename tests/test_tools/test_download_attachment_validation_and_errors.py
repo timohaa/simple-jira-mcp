@@ -50,9 +50,9 @@ class TestDownloadAttachmentValidation:
             "message": "Output directory cannot be blank",
         }
 
-    async def test_nonexistent_output_dir_returns_error(self, mock_config):
+    async def test_nonexistent_output_dir_returns_error(self, mock_config, tmp_path):
         result = await download_attachment(
-            "ONE-123", "12345", output_dir="/nonexistent/path"
+            "ONE-123", "12345", output_dir=str(tmp_path / "missing")
         )
 
         assert result["isError"] is True
