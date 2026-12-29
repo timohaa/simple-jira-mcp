@@ -10,6 +10,8 @@ and the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+## [0.12.1] - 2026-12-29
+
 ### Changed
 
 - The server now requires MCP Python SDK 2.4.1 or later in the 2.x series.
