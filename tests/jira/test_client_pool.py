@@ -11,15 +11,6 @@ from simple_jira_mcp.jira.client import JiraClient, close_clients, get_client
 from simple_jira_mcp.utils.errors import is_error
 
 
-@pytest.fixture
-def configs(two_configs):
-    jira_client._clients.clear()
-    jira_client._retired.clear()
-    yield two_configs
-    jira_client._clients.clear()
-    jira_client._retired.clear()
-
-
 @pytest.mark.parametrize(
     "overrides,seconds", [({}, 30.0), ({"timeout": 5.0}, 5.0)], ids=["default", "5s"]
 )
@@ -33,7 +24,7 @@ def test_http_client_uses_config_timeout(client, overrides, seconds):
     assert timeout.pool == seconds
 
 
-def test_get_client_reuses_client_per_config(configs):
+def test_get_client_reuses_client_per_config(two_configs):
     default = get_client()
 
     assert isinstance(default, JiraClient)
@@ -50,7 +41,7 @@ def test_get_client_reuses_client_per_config(configs):
         ("", "Configuration '' not found"),
     ],
 )
-def test_get_client_unknown_config(configs, config_id, message):
+def test_get_client_unknown_config(two_configs, config_id, message):
     result = get_client(config_id)
 
     assert is_error(result)
@@ -85,7 +76,7 @@ async def test_operations_share_one_authenticated_http_client(
     assert all(r.headers["authorization"].startswith("Basic ") for r in jira.requests)
 
 
-async def test_close_clients_closes_and_empties_pool(configs):
+async def test_close_clients_closes_and_empties_pool(two_configs):
     client = get_client()
     assert isinstance(client, JiraClient)
     http = client._session.client
@@ -95,10 +86,10 @@ async def test_close_clients_closes_and_empties_pool(configs):
     assert http.is_closed
     assert jira_client._clients == {}
     # Closing a session that never opened a connection is a no-op.
-    await JiraClient(configs[0]).aclose()
+    await JiraClient(two_configs[0]).aclose()
 
 
-async def test_close_clients_closes_client_replaced_by_reload(configs):
+async def test_close_clients_closes_client_replaced_by_reload(two_configs):
     before = get_client()
     assert isinstance(before, JiraClient)
     http = before._session.client
@@ -112,7 +103,7 @@ async def test_close_clients_closes_client_replaced_by_reload(configs):
     assert jira_client._retired == []
 
 
-def test_is_error_only_matches_error_payloads(configs):
+def test_is_error_only_matches_error_payloads(two_configs):
     assert is_error({"isError": True, "error": {"code": "X", "message": "m"}})
     assert not is_error({"key": "ONE-1"})
     assert not is_error({"isError": False})

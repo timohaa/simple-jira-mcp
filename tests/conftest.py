@@ -44,18 +44,14 @@ def block_network(monkeypatch):
 
 
 @pytest.fixture
-def clean_config():
-    """Reset config state before and after each test."""
-    original = os.environ.get("JIRA_CONFIG_JSON")
-
+def clean_config(monkeypatch):
+    """Isolate configuration and pooled Jira clients for each test."""
+    monkeypatch.setenv("JIRA_CONFIG_JSON", "")
+    monkeypatch.setattr(jira_client, "_clients", {})
+    monkeypatch.setattr(jira_client, "_retired", [])
     reset_config_state()
 
     yield
-
-    if original:
-        os.environ["JIRA_CONFIG_JSON"] = original
-    elif "JIRA_CONFIG_JSON" in os.environ:
-        del os.environ["JIRA_CONFIG_JSON"]
 
     reset_config_state()
 
