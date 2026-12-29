@@ -1,6 +1,7 @@
 # Changelog
 
 <!-- markdownlint-disable MD024 -->
+<!-- Keep the full history together so links to older releases stay valid. -->
 
 This file records notable changes to the project.
 
@@ -8,6 +9,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+
+### Changed
+
+- The server now requires MCP Python SDK 2.4.1 or later in the 2.x series.
+  The minimum Pydantic version is 2.12, matching the SDK.
+
+### Security
+
+- The server requires AnyIO 4.14.2 or later for fixes to TLS hostname
+  handling and process pool workers.
+- Builds require setuptools 84.1.0 or later for a Windows path handling fix.
+- Tests require pytest 9.0.3 or later in the 9.x series for a fix to
+  temporary directory handling.
 
 ## [0.12.0] - 2026-12-22
 
