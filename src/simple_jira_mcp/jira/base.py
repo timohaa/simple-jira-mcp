@@ -115,7 +115,7 @@ class JiraClientBase:
         return_bad_request: bool = False,
         not_found: tuple[str, str] = (ISSUE_NOT_FOUND, "Issue not found"),
     ) -> httpx.Response | ErrorResponse:
-        """Send a request and return the response on success or a mapped error."""
+        """Return raw responses for success and, on request, HTTP 400 errors."""
         try:
             response = await self._http.request(
                 method, url, params=params, json=payload

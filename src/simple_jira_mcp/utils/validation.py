@@ -153,17 +153,7 @@ def validate_limit(limit: int) -> bool:
 
 
 def is_bounded_query(jql: str) -> bool:
-    """Check if a JQL query has at least one bounding filter.
-
-    Jira Cloud API v3 requires bounded queries. This function checks
-    if the JQL contains at least one keyword that limits the result set.
-
-    Args:
-        jql: The JQL query string.
-
-    Returns:
-        True if the query is bounded, False otherwise.
-    """
+    """Look for a bounding keyword outside quoted strings and ORDER BY."""
     jql_lower = jql.lower()
     # Keywords inside quoted strings or the ORDER BY clause don't bound the
     # result set, so strip both before matching.
@@ -173,14 +163,7 @@ def is_bounded_query(jql: str) -> bool:
 
 
 def has_disallowed_jql_chars(jql: str) -> bool:
-    """Detect disallowed characters in JQL to guard against injection.
-
-    Args:
-        jql: The JQL query string.
-
-    Returns:
-        True if the query contains disallowed characters, False otherwise.
-    """
+    """Check JQL for semicolons, carriage returns, or line feeds."""
     return bool(DISALLOWED_JQL_PATTERN.search(jql))
 
 

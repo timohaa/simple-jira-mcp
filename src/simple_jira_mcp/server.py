@@ -233,8 +233,7 @@ mcp = MCPServer(
     version=version("simple-jira-mcp"),
     instructions=INSTRUCTIONS,
     lifespan=lifespan,
-    # The read tools come last, as they did when they were registered after
-    # the write tools, so the tools/list order stays the same.
+    # Keep read tools last to preserve the tools/list order.
     tools=[*WRITE_TOOLS, *SPRINT_TOOLS, *READ_TOOLS],
 )
 

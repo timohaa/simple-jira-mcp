@@ -1,4 +1,4 @@
-"""Issue update and delete tool implementations."""
+"""Tools for updating, assigning, and deleting issues."""
 
 from typing import Any
 

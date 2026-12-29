@@ -8,11 +8,8 @@ from simple_jira_mcp.config import get_configs, get_default_config_id
 async def list_configs() -> dict[str, Any]:
     """List all configured Jira instances.
 
-    Return an empty list when no configurations are loaded. This tool never
-    returns an error.
-
     Returns:
-        Dictionary containing available configurations.
+        A dictionary whose `configs` list is empty when no instances are loaded.
     """
     configs = get_configs()
     default_id = get_default_config_id()

@@ -75,7 +75,6 @@ class SearchOperation(JiraClientBase):
             "fields": params.fields,
         }
 
-        # Use cursor-based pagination (nextPageToken) instead of startAt
         if params.next_page_token:
             payload["nextPageToken"] = params.next_page_token
 
@@ -137,7 +136,7 @@ class SearchOperation(JiraClientBase):
     def _transform_issue(
         self, issue: dict[str, Any], requested_fields: list[str]
     ) -> dict[str, Any]:
-        """Transform one raw issue, emitting only the requested fields."""
+        """Return the issue key and URL alongside the requested fields."""
         fields = as_object(issue.get("fields"))
         extractors: dict[str, tuple[str, Any]] = {
             "summary": ("summary", fields.get("summary")),

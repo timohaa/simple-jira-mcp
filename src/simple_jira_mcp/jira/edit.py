@@ -1,4 +1,4 @@
-"""Jira issue update and delete operations."""
+"""Jira issue updates, assignment, and deletion."""
 
 from dataclasses import dataclass
 from typing import Any
@@ -33,7 +33,7 @@ class UpdateIssueParams:
 
 
 class EditOperation(JiraClientBase):
-    """Handle issue updates and deletion."""
+    """Handle issue updates, assignment, and deletion."""
 
     async def update_issue(
         self, issue_key: str, params: UpdateIssueParams
